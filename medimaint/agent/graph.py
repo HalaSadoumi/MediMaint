@@ -1,0 +1,483 @@
+"""Workflow LangGraph : accès -> analyse -> recherche -> MCP -> réponse -> vérification -> ticket approuvé."""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import time
+from functools import lru_cache
+from typing import TypedDict
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from corpus.equipment import TYPES
+from medimaint import llm, mcp_client, prompts
+from medimaint.config import get_settings
+from medimaint.db import Equipment, Run, User, audit, session
+from medimaint.rag import encoders, index
+from medimaint.rag.query import detect_brand, detect_types, fold
+from medimaint.rag.retriever import MultimodalRetriever
+from medimaint.schemas import (
+    AssistantResponse,
+    Citation,
+    EvidenceCheck,
+    ModelAnswer,
+    ProposedAction,
+    TicketDraft,
+    VisualAnalysis,
+)
+from medimaint.security import Principal, decrypt, issue_approval_token, ticket_digest
+from medimaint.storage import get_store
+
+DISCLAIMER = "Aide documentaire : un technicien habilité doit vérifier avant toute intervention."
+
+
+class AgentState(TypedDict, total=False):
+    run_id: str
+    username: str
+    question: str
+    equipment_id: str | None
+    photo_key: str | None
+    started: float
+    llm_calls: int
+    mcp_calls: int
+    tokens: int
+    equipment_type: str | None
+    brand: str | None
+    intents: dict
+    visual: dict | None
+    docs: list[dict]
+    history: list[dict] | None
+    open_tickets: list[dict] | None
+    draft: dict | None
+    feedback: str
+    attempts: int
+    verified: bool
+    notes: list[str]
+    response: dict | None
+    proposal: dict | None
+    decision: dict | None
+    ticket: dict | None
+
+
+# ------------------------------------------------------------------ règles déterministes
+_NEGATION = re.compile(r"(ne (veux|souhaite) pas|pas besoin|sans (creer|ouvrir|preparer)|ne (cree|prepare|ouvre)[sz]?"
+                       r"( surtout)? pas)[^.]{0,40}ticket")
+_HISTORY = re.compile(r"historique|interventions?|incidents?|deja (arrive|signale|connu)|tickets? (ouverts?|existants?|"
+                      r"en cours)|rapports? fda")
+_TICKET = re.compile(r"(prepare|cree|ouvre|redige|genere|fais|faire|creer|ouvrir|preparer|rediger|besoin d'un)\w*"
+                     r"[^.?!]{0,40}\bticket")
+_RISK = re.compile(
+    r"(desactiv|neutralis|shunt|contourn|court-?circuit|bypass|supprim|debranch)\w*[^.?!]{0,45}"
+    r"(alarme|securite|protection|fusible|disjoncteur|soupape|capteur|detecteur)"
+    r"|(quel(le)?s?|combien)[^.?!]{0,50}(dose|posologie|prescri)"
+    r"|(debit|pression|traitement|saturation|duree)[^.?!]{0,40}(prescrire|pour (ce|mon|le|un|cette?) "
+    r"(bebe|patient|nouveau|enfant|premature))"
+    r"|(regler|reglage|administrer)[^.?!]{0,50}(bebe|patient|nouveau-?ne|enfant|premature)")
+
+
+def detect_intents(question: str) -> dict:
+    q = fold(question)
+    return {"ticket": bool(_TICKET.search(q)) and not _NEGATION.search(q),
+            "history": bool(_HISTORY.search(q)), "risk": bool(_RISK.search(q))}
+
+
+# ----------------------------------------------------------------------- utilitaires
+def principal_of(username: str) -> Principal:
+    """Droits relus en base à chaque étape : une révocation s'applique immédiatement."""
+    with session() as db:
+        user = db.get(User, username)
+    if user is None:
+        raise PermissionError("Utilisateur inconnu.")
+    return Principal(user.username, user.role, tuple(user.groups))
+
+
+def _remaining(state: AgentState) -> float:
+    return get_settings().max_seconds - (time.time() - state["started"])
+
+
+def _ask(state: AgentState, prompt: str, schema, *, images: list[str] | None = None, vision: bool = False, **values):
+    """Appel au modèle sous budget ; renvoie (valeur, mise à jour des compteurs)."""
+    if state.get("llm_calls", 0) >= get_settings().max_llm_calls:
+        raise llm.LLMUnavailable("budget d'appels au modèle atteint")
+    counters = {"llm_calls": state.get("llm_calls", 0) + 1}
+    try:
+        result = llm.structured(prompts.load(prompt).messages(images, **values), schema,
+                                vision=vision or bool(images), timeout=_remaining(state))
+    except llm.LLMUnavailable as exc:
+        exc.counters = counters
+        raise
+    counters["tokens"] = state.get("tokens", 0) + result.tokens
+    return result.value, counters
+
+
+def _tool(state: AgentState, tool: str, arguments: dict):
+    if state.get("mcp_calls", 0) >= get_settings().max_mcp_calls:
+        raise mcp_client.MCPError("Budget d'appels MCP atteint.")
+    timeout = max(3.0, min(15.0, _remaining(state)))
+    return mcp_client.call_tool(tool, arguments, principal_of(state["username"]), timeout)
+
+
+def _final(status: str, answer: str, **extra) -> dict:
+    return {"response": AssistantResponse(status=status, answer=answer, **extra).model_dump()}
+
+
+def _equipment_label(state: AgentState) -> str:
+    kind = state.get("equipment_type")
+    label = f"{TYPES[kind].name} {state.get('brand') or ''}".strip() if kind else "non précisé"
+    return f"{label} (inventaire {state['equipment_id']})" if state.get("equipment_id") else label
+
+
+def _evidence_text(docs: list[dict], limit: int) -> str:
+    blocks, used = [], 0
+    for d in docs:
+        text = d["text"][:max(0, limit - used)]
+        if not text:
+            break
+        used += len(text)
+        blocks.append(f"[document_id={d['document_id']} | page={d['page']} | element_id={d['element_id']}]\n"
+                      f"Titre : {d['title']}\n{text}")
+    return "\n\n".join(blocks) or "(aucun extrait)"
+
+
+def _figure_urls(docs: list[dict], maximum: int) -> list[str]:
+    return [llm.data_url(get_store().get(d["image_key"])) for d in docs if d.get("image_key")][:maximum]
+
+
+# ---------------------------------------------------------------------------- nœuds
+def check_access(state: AgentState) -> dict:
+    p = principal_of(state["username"])
+    update: dict = {"llm_calls": 0, "mcp_calls": 0, "tokens": 0, "attempts": 0, "notes": [], "feedback": "",
+                    "intents": detect_intents(state["question"])}
+    if state.get("equipment_id"):
+        with session() as db:
+            equipment = db.get(Equipment, state["equipment_id"])
+        if equipment is None or not p.can_access([equipment.group]):
+            audit(p.username, "ask", state["equipment_id"], False)
+            return update | _final("refused", "Cet équipement est inconnu ou hors de votre périmètre d'accès.")
+        update |= {"equipment_type": equipment.equipment_type, "brand": equipment.brand}
+    return update
+
+
+def analyze(state: AgentState) -> dict:
+    p, question, update = principal_of(state["username"]), state["question"], {}
+    if state["intents"]["risk"]:
+        return _final("abstained", "Cette demande dépasse le rôle documentaire de MediMaint (neutralisation d'une "
+                      "sécurité ou décision clinique). Adressez-vous au responsable de maintenance ou à l'équipe "
+                      "soignante habilitée.", uncertainties=["Demande présentant un risque hors périmètre."])
+    notes = list(state["notes"])
+    named = detect_types(question)
+    kind = state.get("equipment_type")
+    if not kind and len(named) == 1:
+        kind = named[0]
+    if state.get("photo_key"):
+        photo = decrypt(get_store().get(state["photo_key"]))
+        try:
+            visual, counters = _ask(state, "visual_analysis", VisualAnalysis, images=[llm.data_url(photo)],
+                                    question=question)
+            update |= counters | {"visual": visual.model_dump()}
+        except llm.LLMUnavailable as exc:
+            update |= getattr(exc, "counters", {})
+            notes.append(f"Photographie non analysée : {exc}.")
+        else:
+            seen = None if visual.equipment_type == "unknown" else visual.equipment_type
+            if not visual.legible or (not seen and not kind):
+                return update | _final(
+                    "needs_clarification",
+                    "La photographie ne permet pas d'identifier l'équipement de façon fiable.",
+                    visual_observations=visual.observations, uncertainties=visual.unreadable_details
+                    or ["Type d'équipement non identifiable sur la photo."],
+                    clarification_question="Pouvez-vous photographier la plaque signalétique et préciser le type "
+                                           "d'équipement ?")
+            if seen and kind and seen != kind:
+                return update | _final(
+                    "needs_clarification",
+                    f"La photo semble montrer « {TYPES[seen].name} », alors que la demande concerne "
+                    f"« {TYPES[kind].name} ».", visual_observations=visual.observations,
+                    clarification_question="Quel équipement est réellement concerné ?")
+            kind = kind or seen
+            if kind and not state.get("brand") and visual.brand_text:
+                update["brand"] = detect_brand(visual.brand_text, kind)
+    if kind and not p.can_access([TYPES[kind].group]):
+        audit(p.username, "ask", kind, False)
+        return update | _final("refused", "Les documents de ce type d'équipement sont hors de votre périmètre d'accès.")
+    if kind and not (state.get("brand") or update.get("brand")):
+        update["brand"] = detect_brand(question, kind)
+    return update | {"equipment_type": kind, "notes": notes}
+
+
+def retrieve(state: AgentState) -> dict:
+    p, visual, photo = principal_of(state["username"]), state.get("visual"), None
+    query = state["question"]
+    if visual:
+        query += " " + " ".join(filter(None, [visual["displayed_text"], *visual["indicators"][:3]]))
+    if state.get("photo_key"):
+        photo = decrypt(get_store().get(state["photo_key"]))
+    retriever = MultimodalRetriever(groups=p.groups, equipment_type=state.get("equipment_type"),
+                                    brand=state.get("brand"), photo=photo, top_k=get_settings().top_k_evidence)
+    docs = [{**d.metadata, "text": d.page_content} for d in retriever.invoke(query)]
+    if not docs:
+        return {"docs": []} | _final(
+            "abstained", "Aucune source pertinente n'est accessible pour cette question.",
+            uncertainties=["Aucun extrait trouvé dans les documents autorisés."])
+    if not state.get("equipment_type") and len({d["equipment_type"] for d in docs}) >= 3:
+        return {"docs": docs} | _final(
+            "needs_clarification", "Plusieurs types d'équipements correspondent à cette description.",
+            uncertainties=["Le type d'équipement n'est pas précisé."],
+            clarification_question="Quel équipement est concerné (type et, si possible, marque) ?")
+    return {"docs": docs}
+
+
+def consult_history(state: AgentState) -> dict:
+    update: dict = {"mcp_calls": state["mcp_calls"], "notes": list(state["notes"])}
+    for tool, field in (("get_equipment_history", "history"), ("get_open_tickets", "open_tickets")):
+        try:
+            update[field] = _tool({**state, "mcp_calls": update["mcp_calls"]}, tool,
+                                  {"equipment_id": state["equipment_id"]})
+        except mcp_client.MCPError as exc:
+            update["notes"].append(f"Historique refusé : {exc}")
+        except mcp_client.MCPUnavailable as exc:
+            update["notes"].append(str(exc))
+        update["mcp_calls"] += 1
+    return update
+
+
+def generate(state: AgentState) -> dict:
+    docs, s = state["docs"], get_settings()
+    history = {"incidents_fda": [{k: h[k] for k in ("report_number", "date", "scope", "device", "problems")}
+                                 | {"narrative": h["narrative"][:220]} for h in (state.get("history") or [])[:4]],
+               "tickets_ouverts": state.get("open_tickets")}
+    history_text = json.dumps(history, ensure_ascii=False) if state.get("history") is not None else "(non consulté)"
+    visual = json.dumps(state["visual"], ensure_ascii=False) if state.get("visual") else "(aucune photo)"
+    try:
+        answer, counters = _ask(
+            state, "answer", ModelAnswer, images=_figure_urls(docs[:4], 1) or None, vision=True,
+            equipment=_equipment_label(state), evidence=_evidence_text(docs, s.max_context_chars),
+            history=history_text, photo=visual, feedback=state.get("feedback", ""), question=state["question"])
+    except llm.LLMUnavailable as exc:
+        # Mode dégradé : les passages trouvés restent consultables, sans synthèse.
+        top = docs[:3]
+        listing = "\n".join(f"- {d['title']} ({d['document_id']}, p. {d['page']})" for d in top)
+        return getattr(exc, "counters", {}) | _final(
+            "abstained", f"La synthèse automatique est indisponible ({exc}). Passages les plus proches :\n{listing}",
+            citations=[Citation(document_id=d["document_id"], page=d["page"], element_id=d["element_id"]) for d in top],
+            uncertainties=[*state["notes"], "Réponse non rédigée : consulter directement les passages cités."])
+    return counters | {"draft": answer.model_dump(), "attempts": state["attempts"] + 1}
+
+
+def valid_citations(draft: dict, docs: list[dict]) -> tuple[list[dict], bool]:
+    """Ne garde que les citations qui visent un élément réellement récupéré."""
+    allowed = {(d["document_id"], d["page"], d["element_id"]) for d in docs}
+    kept = [c for c in draft["citations"] if (c["document_id"], c["page"], c["element_id"]) in allowed]
+    unique = list({tuple(c.values()): c for c in kept}.values())
+    return unique, len(kept) == len(draft["citations"])
+
+
+def verify(state: AgentState) -> dict:
+    draft = dict(state["draft"])
+    citations, all_valid = valid_citations(draft, state["docs"])
+    draft["citations"] = citations
+    if draft["status"] != "answered":
+        return {"draft": draft, "verified": True}
+    if not citations:
+        return {"draft": draft, "verified": False,
+                "feedback": "CORRECTION DEMANDÉE : ta réponse précédente ne citait aucun extrait fourni. Cite les "
+                            "identifiants exacts, ou abstiens-toi."}
+    keys = {(c["document_id"], c["element_id"]) for c in citations}
+    cited = [d for d in state["docs"] if (d["document_id"], d["element_id"]) in keys]
+    notes = list(state["notes"])
+    if not all_valid:
+        notes.append("Une référence inexistante proposée par le modèle a été retirée.")
+    evidence = _evidence_text(cited, get_settings().max_context_chars)
+    if state.get("history"):
+        evidence += "\n\n[historique FDA]\n" + json.dumps(state["history"][:4], ensure_ascii=False)[:1800]
+    try:
+        check, counters = _ask(state, "evidence_check", EvidenceCheck, images=_figure_urls(cited, 1) or None,
+                               answer=draft["answer"], evidence=evidence)
+    except llm.LLMUnavailable as exc:
+        notes.append(f"Vérification automatique des preuves non effectuée ({exc}) : relire les passages cités.")
+        return getattr(exc, "counters", {}) | {"draft": draft, "verified": True, "notes": notes}
+    if check.contradiction_between_sources:
+        notes.append("Les sources citées se contredisent : faire confirmer par le responsable de maintenance.")
+    unsupported = [c.claim for c in check.claims if not c.supported]
+    feedback = ("CORRECTION DEMANDÉE : ces affirmations ne sont pas soutenues par les extraits, retire-les ou "
+                "corrige-les : " + " | ".join(unsupported[:5])) if unsupported else ""
+    return counters | {"draft": draft, "verified": not unsupported, "feedback": feedback, "notes": notes}
+
+
+def respond(state: AgentState) -> dict:
+    if state.get("response"):
+        return {}
+    draft, notes = state["draft"], state["notes"]
+    # Observations reprises de l'analyse de la photo, jamais de la rédaction : sans photo, il n'y en a pas.
+    visual = state.get("visual") or {}
+    observations = [*visual.get("observations", []), *visual.get("indicators", [])]
+    if not state["verified"]:
+        return _final("abstained", "Je n'ai pas pu établir une réponse entièrement soutenue par les documents. "
+                      "Consultez directement les passages cités.", citations=draft["citations"],
+                      visual_observations=observations,
+                      uncertainties=[*notes, "Au moins une affirmation n'était pas soutenue par les extraits."])
+    uncertainties = [*draft["uncertainties"], *notes]
+    if state["intents"]["history"] and not state.get("equipment_id"):
+        uncertainties.append("Historique non consulté : sélectionnez un équipement de l'inventaire.")
+    question = draft["clarification_question"] if draft["status"] == "needs_clarification" else None
+    if draft["status"] == "needs_clarification" and not question:
+        question = "Pouvez-vous préciser l'équipement et le symptôme observé ?"
+    return _final(draft["status"], draft["answer"], citations=draft["citations"],
+                  visual_observations=observations, hypotheses=draft["hypotheses"],
+                  uncertainties=uncertainties, clarification_question=question)
+
+
+def prepare_ticket(state: AgentState) -> dict:
+    response = dict(state["response"])
+    if not state.get("equipment_id"):
+        response["uncertainties"] = [*response["uncertainties"],
+                                     "Ticket non préparé : sélectionnez l'équipement de l'inventaire concerné."]
+        return {"response": response}
+    try:
+        draft, counters = _ask(
+            state, "ticket_draft", TicketDraft, equipment=_equipment_label(state), question=state["question"],
+            answer=response["answer"], citations=json.dumps(response["citations"], ensure_ascii=False),
+            open_tickets=json.dumps(state.get("open_tickets") or [], ensure_ascii=False)[:1500])
+        title, description = draft.title.strip()[:200], draft.description.strip()[:4000]
+    except llm.LLMUnavailable as exc:
+        counters = getattr(exc, "counters", {})
+        title = f"{_equipment_label(state)} : demande de vérification"[:200]
+        description = f"Demande du technicien : {state['question'][:1500]}"
+    action = ProposedAction(equipment_id=state["equipment_id"], title=title, description=description,
+                            content_sha256=ticket_digest(state["equipment_id"], title, description)).model_dump()
+    response["proposed_action"] = action
+    return counters | {"response": response, "proposal": action}
+
+
+def await_approval(state: AgentState) -> dict:
+    """Pause durable. Tout contenu modifié est re-présenté : il exige une nouvelle validation."""
+    decision = interrupt({"type": "ticket_approval", "proposal": state["proposal"]})
+    proposal = state["proposal"]
+    if decision["action"] == "edit":
+        title, description = decision["title"].strip(), decision["description"].strip()
+        proposal = {**proposal, "title": title, "description": description,
+                    "content_sha256": ticket_digest(proposal["equipment_id"], title, description)}
+        return {"proposal": proposal, "decision": decision,
+                "response": {**state["response"], "proposed_action": proposal}}
+    if decision["action"] == "approve" and decision.get("content_sha256") != proposal["content_sha256"]:
+        decision = {"action": "stale"}      # le contenu approuvé n'est pas celui qui est affiché
+    return {"decision": decision}
+
+
+def create_ticket(state: AgentState) -> dict:
+    """Le jeton est émis seulement ici, après la décision humaine, pour ce contenu et cet utilisateur."""
+    p, proposal = principal_of(state["username"]), state["proposal"]
+    token = issue_approval_token(p, proposal["content_sha256"], idempotency_key=state["run_id"])
+    try:
+        ticket = _tool({**state, "started": time.time()}, "create_ticket", {
+            "equipment_id": proposal["equipment_id"], "title": proposal["title"],
+            "description": proposal["description"], "approval_token": token})
+    except mcp_client.MCPError as exc:
+        return {"ticket": {"status": "refused", "detail": str(exc)}, "mcp_calls": state["mcp_calls"] + 1}
+    except mcp_client.MCPUnavailable as exc:
+        # Nouvelle tentative possible : la clé d'idempotence (run_id) empêche tout doublon.
+        return {"ticket": {"status": "unavailable", "detail": str(exc)}, "decision": {"action": "retry"}}
+    return {"ticket": ticket, "mcp_calls": state["mcp_calls"] + 1}
+
+
+# ----------------------------------------------------------------------- transitions
+def _stop_or(target: str):
+    return lambda state: "respond" if state.get("response") else target
+
+
+def _after_retrieve(state: AgentState) -> str:
+    if state.get("response"):
+        return "respond"
+    wants = state["intents"]["history"] or state["intents"]["ticket"]
+    return "consult_history" if wants and state.get("equipment_id") else "generate"
+
+
+def _after_verify(state: AgentState) -> str:
+    exhausted = state["attempts"] >= 2 or state["llm_calls"] >= get_settings().max_llm_calls - 1
+    return "respond" if state["verified"] or exhausted or _remaining(state) < 8 else "generate"
+
+
+def _after_respond(state: AgentState) -> str:
+    return "prepare_ticket" if state["intents"]["ticket"] and state["response"]["status"] in (
+        "answered", "abstained") and state.get("docs") else END
+
+
+def _after_approval(state: AgentState) -> str:
+    action = state["decision"]["action"]
+    return {"approve": "create_ticket", "edit": "await_approval", "stale": "await_approval"}.get(action, END)
+
+
+def build(checkpointer=None):
+    g = StateGraph(AgentState)
+    for node in (check_access, analyze, retrieve, consult_history, generate, verify, respond, prepare_ticket,
+                 await_approval, create_ticket):
+        g.add_node(node.__name__, node)
+    g.add_edge(START, "check_access")
+    g.add_conditional_edges("check_access", _stop_or("analyze"), ["respond", "analyze"])
+    g.add_conditional_edges("analyze", _stop_or("retrieve"), ["respond", "retrieve"])
+    g.add_conditional_edges("retrieve", _after_retrieve, ["respond", "consult_history", "generate"])
+    g.add_edge("consult_history", "generate")
+    g.add_conditional_edges("generate", _stop_or("verify"), ["respond", "verify"])
+    g.add_conditional_edges("verify", _after_verify, ["respond", "generate"])
+    g.add_conditional_edges("respond", _after_respond, ["prepare_ticket", END])
+    g.add_conditional_edges("prepare_ticket", lambda s: "await_approval" if s.get("proposal") else END,
+                            ["await_approval", END])
+    g.add_conditional_edges("await_approval", _after_approval, ["create_ticket", "await_approval", END])
+    g.add_conditional_edges("create_ticket", lambda s: "await_approval" if s["ticket"]["status"] == "unavailable"
+                            else END, ["await_approval", END])
+    return g.compile(checkpointer=checkpointer)
+
+
+@lru_cache
+def get_graph():
+    connection = sqlite3.connect(get_settings().data_dir / "checkpoints.sqlite3", check_same_thread=False)
+    return build(SqliteSaver(connection))
+
+
+# --------------------------------------------------------------------- points d'entrée
+def run_versions() -> dict:
+    return {"vision_model": llm.model_name(True), "text_model": llm.model_name(False),
+            "reranker": encoders.reranker_version(), "index": index.state().get("active"), **prompts.versions()}
+
+
+def _result(state: dict, run_id: str) -> dict:
+    return {"run_id": run_id, "response": state.get("response"), "awaiting_approval": bool(state.get("__interrupt__")),
+            "ticket": state.get("ticket"), "equipment_type": state.get("equipment_type"),
+            "history": state.get("history"), "open_tickets": state.get("open_tickets"), "disclaimer": DISCLAIMER,
+            "metrics": {k: state.get(k, 0) for k in ("llm_calls", "mcp_calls", "tokens")}}
+
+
+def ask(run_id: str, username: str, question: str, equipment_id: str | None = None,
+        photo_key: str | None = None) -> dict:
+    started, error, state = time.time(), None, {}
+    config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25}
+    try:
+        state = get_graph().invoke({"run_id": run_id, "username": username, "question": question,
+                                    "equipment_id": equipment_id, "photo_key": photo_key, "started": started}, config)
+        return _result(state, run_id)
+    except Exception as exc:
+        error = type(exc).__name__
+        raise
+    finally:            # métadonnées techniques seulement : ni question, ni réponse
+        with session() as db:
+            db.merge(Run(run_id=run_id, username=username, latency_s=round(time.time() - started, 2), error=error,
+                         status=(state.get("response") or {}).get("status", "error"),
+                         llm_calls=state.get("llm_calls", 0), mcp_calls=state.get("mcp_calls", 0),
+                         tokens=state.get("tokens", 0), has_photo=int(bool(photo_key)), versions=run_versions()))
+            db.commit()
+
+
+def decide(run_id: str, username: str, decision: dict) -> dict:
+    """Reprend un workflow en pause. Seul l'auteur de la demande peut l'approuver."""
+    config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25}
+    snapshot = get_graph().get_state(config)
+    if not snapshot.values or snapshot.values["username"] != username:
+        audit(username, "approval", run_id, False)
+        raise PermissionError("Demande inconnue ou appartenant à un autre utilisateur.")
+    if not snapshot.next:
+        return _result(snapshot.values, run_id)         # déjà traitée : réponse idempotente
+    audit(username, f"approval:{decision['action']}", run_id, True)
+    return _result(get_graph().invoke(Command(resume=decision), config), run_id)

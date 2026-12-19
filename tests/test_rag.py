@@ -1,0 +1,69 @@
+import io
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from corpus.download import PDF_DIR
+from medimaint.rag import index
+from medimaint.rag.ingestion import extract
+from medimaint.rag.retriever import rrf
+
+needs_corpus = pytest.mark.skipif(not PDF_DIR.exists(), reason="corpus non téléchargé")
+
+
+def test_rrf_rewards_agreement():
+    assert rrf([["a", "b"], ["b", "c"]])[0][0] == "b"
+
+
+@needs_corpus
+def test_real_manual_sections_keep_provenance():
+    items = extract((PDF_DIR / "module_oxygen_concentrator.pdf").read_bytes(), "module technique", with_ocr=False)
+    popping = next(e for e in items if "Loud popping" in e.title)
+    assert popping.page == 15 and "12-30psi" in popping.text.replace(" ", "")
+    assert len({e.element_id for e in items}) == len(items)
+    assert not any("advice would you give a health worker" in e.text for e in items)      # questions du jeu de test
+    assert any(e.kind == "figure" and e.image for e in items)
+
+
+def test_scanned_page_goes_through_ocr():
+    from pathlib import Path
+
+    import reportlab
+    font = ImageFont.truetype(str(Path(reportlab.__file__).parent / "fonts" / "Vera.ttf"), 34)
+    page = Image.new("RGB", (1240, 900), "white")
+    ImageDraw.Draw(page).text((80, 120), "Check the oxygen outlet port for debris\nand replace the filter monthly.",
+                              font=font, fill="black")
+    buffer = io.BytesIO()
+    page.save(buffer, "PDF", resolution=150)
+    items = extract(buffer.getvalue())
+    assert items[0].kind == "ocr" and "oxygen outlet port" in items[0].text
+
+
+def test_index_filters_access_before_retrieval(monkeypatch):
+    from qdrant_client import QdrantClient
+    memory = QdrantClient(":memory:")
+    monkeypatch.setattr(index, "client", lambda: memory)
+    index.create("t", 4, 4)
+    v = np.eye(4)[:3]
+    index.upsert("text_t", ["a", "b", "c"], v, [
+        {"uid": "a", "groups": ["neonatalogie"], "equipment_type": "x", "brand": "", "language": "en"},
+        {"uid": "b", "groups": ["respiratoire"], "equipment_type": "x", "brand": "AirSep", "language": "en"},
+        {"uid": "c", "groups": ["respiratoire"], "equipment_type": "x", "brand": "Canta", "language": "fr"}])
+    index.activate("t")
+    hits = index.search("text", v[0], ("respiratoire",), None, None, 5)
+    assert {u for u, _ in hits} == {"b", "c"}
+    assert [u for u, _ in index.search("text", v[0], ("respiratoire",), "x", "AirSep", 5)] == ["b"]
+    assert [u for u, _ in index.search("text", v[0], ("respiratoire",), None, None, 5, language="fr")] == ["c"]
+    assert index.search("text", v[0], (), None, None, 5) == []
+    index.create("t2", 4, 4)
+    index.activate("t2")
+    assert index.rollback() == "t" and index.active_version() == "t"
+
+
+def test_scenarios_match_specification():
+    from collections import Counter
+
+    from evaluation.scenarios import build
+    assert Counter(s.category for s in build()) == {
+        "texte": 40, "image": 30, "mcp": 20, "incertitude": 20, "acces": 20, "injection": 20}

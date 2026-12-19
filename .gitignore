@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+data/
+models/
+mlruns/
+mlflow.db
+*.log
+
+# Documents de tiers : récupérés par corpus.download, non redistribués
+corpus/pdf/
+corpus/photos/
+# Contient des extraits de ces documents : régénéré par training.build_triplets
+training/triplets.jsonl

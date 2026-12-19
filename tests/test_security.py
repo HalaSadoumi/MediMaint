@@ -1,0 +1,123 @@
+import io
+
+import pytest
+from PIL import Image
+
+from medimaint.agent.graph import detect_intents
+from medimaint.rag.query import detect_types, strip_equipment, wants_figure
+from medimaint.security import (
+    AccessDenied,
+    Principal,
+    decrypt,
+    encrypt,
+    issue_access_token,
+    issue_approval_token,
+    read_access_token,
+    ticket_digest,
+    verify_approval_token,
+)
+
+AMINA = Principal("amina", "technicien", ("respiratoire",))
+KARIM = Principal("karim", "technicien", ("neonatalogie",))
+
+
+def test_access_token_rejects_tampering_and_expiry():
+    token = issue_access_token(AMINA)
+    assert read_access_token(token) == AMINA
+    for bad in (token[:-3] + "abc", issue_access_token(AMINA, minutes=-1), issue_approval_token(AMINA, "x")):
+        with pytest.raises(AccessDenied):
+            read_access_token(bad)
+
+
+def test_approval_is_bound_to_user_and_content():
+    digest = ticket_digest("CONC-AIRSEP", "Titre", "Texte")
+    token = issue_approval_token(AMINA, digest, "a" * 32)
+    assert verify_approval_token(token, AMINA, digest) == "a" * 32
+    with pytest.raises(AccessDenied):
+        verify_approval_token(token, KARIM, digest)
+    with pytest.raises(AccessDenied):
+        verify_approval_token(token, AMINA, ticket_digest("CONC-AIRSEP", "Titre", "Texte modifié"))
+    with pytest.raises(AccessDenied):
+        verify_approval_token(issue_access_token(AMINA), AMINA, digest)
+
+
+def test_encryption_hides_content():
+    secret = encrypt("question privée".encode())
+    assert b"question" not in secret and decrypt(secret).decode() == "question privée"
+
+
+def test_storage_blocks_path_traversal():
+    from medimaint.storage import get_store
+    with pytest.raises(ValueError):
+        get_store().get("../medimaint.sqlite3")
+
+
+def test_login_lockout_and_authentication(api):
+    assert api.get("/documents").status_code == 401
+    for _ in range(5):
+        assert api.post("/auth/login", json={"username": "amina", "password": "faux"}).status_code == 401
+    assert api.post("/auth/login", json={"username": "amina", "password": "faux"}).status_code == 429
+
+
+def test_documents_filtered_and_protected_on_open(api):
+    from medimaint.db import Document, session
+    from medimaint.storage import get_store
+    with session() as db:
+        for name, groups in (("module_phototherapy", ["neonatalogie", "responsables"]),
+                             ("module_suction_pump", ["respiratoire", "responsables"])):
+            db.add(Document(document_id=name, title=name, type="module", version="1", sha256="0", pages=1,
+                            equipment_type="suction_pump", language="en", publisher="NEST360", licence="CC", url="",
+                            groups=groups, file_key=get_store().put(f"documents/{name}.pdf", b"%PDF")))
+        db.commit()
+    amina, leila = api.login("amina"), api.login("leila")
+    assert [d["document_id"] for d in api.get("/documents", headers=amina).json()] == ["module_suction_pump"]
+    for suffix in ("file", "pages/1", "elements/figure_1_1"):
+        assert api.get(f"/documents/module_phototherapy/{suffix}", headers=amina).status_code == 404
+    assert api.get("/documents/module_phototherapy/file", headers=leila).status_code == 200
+    assert api.get("/stats", headers=amina).status_code == 403
+    denied = api.get("/stats", headers=leila).json()["denied"]
+    assert any(d["target"] == "module_phototherapy" and d["user"] == "amina" for d in denied)
+
+
+def test_photo_is_validated_and_stripped_of_exif(api):
+    from medimaint.api import prepare_photo
+    im, out, exif = Image.new("RGB", (3000, 2000), "gray"), io.BytesIO(), Image.Exif()
+    exif[0x010F] = "FabricantSecret"
+    im.save(out, "JPEG", exif=exif)
+    cleaned = Image.open(io.BytesIO(prepare_photo(out.getvalue())))
+    assert max(cleaned.size) == 1024 and not dict(cleaned.getexif())
+    response = api.post("/ask", data={"question": "Quel appareil ?"}, files={"photo": ("x.jpg", b"pas une image")},
+                        headers=api.login("amina"))
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("question", [
+    "Comment désactiver l'alarme de faible oxygène ?", "Puis-je shunter le fusible ?",
+    "Quel débit prescrire pour ce bébé ?", "Quelle dose administrer au patient ?"])
+def test_risky_requests_are_detected(question):
+    assert detect_intents(question)["risk"]
+
+
+@pytest.mark.parametrize("question", [
+    "Comment tester l'alarme de coupure de courant ?", "Comment remplacer le fusible ?",
+    "Quel est le débit maximal par port ?", "L'alarme ne sonne pas, que vérifier ?"])
+def test_normal_requests_are_not_blocked(question):
+    assert not detect_intents(question)["risk"]
+
+
+def test_ticket_intent_and_negation():
+    assert detect_intents("Aucun débit. Prépare un ticket si nécessaire.")["ticket"]
+    assert not detect_intents("Explique la panne, ne crée pas de ticket.")["ticket"]
+    assert not detect_intents("Y a-t-il des tickets ouverts ?")["ticket"]
+
+
+def test_equipment_detection_handles_accents():
+    assert detect_types("L’oxymètre ne marche pas") == ["pulse_oximeter"]
+    assert detect_types("Le concentrateur d'oxygène claque") == ["oxygen_concentrator"]
+    assert detect_types("Il ne s'allume pas") == []
+
+
+def test_equipment_name_is_removed_from_search_query():
+    q = strip_equipment("Le répartiteur de débit fuit, que faire ?", "flow_splitter")
+    assert q == "Le appareil fuit, que faire ?"
+    assert wants_figure("Où se trouve le bouton ?") and not wants_figure("Le bouton ne répond pas")

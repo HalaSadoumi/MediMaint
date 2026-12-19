@@ -1,0 +1,48 @@
+{
+ "index": "a67ac6518d",
+ "tuned": "base:mmarco-mMiniLMv2-L12-H384-v1",
+ "systems": {
+  "texte seul, sans reranker": {
+   "texte": {
+    "recall@5": 0.7,
+    "ndcg@5": 0.4125,
+    "mrr@10": 0.4863,
+    "n": 40
+   },
+   "image": {
+    "recall@5": 0.7059,
+    "ndcg@5": 0.4446,
+    "mrr@10": 0.6765,
+    "n": 17
+   }
+  },
+  "texte + image, sans reranker": {
+   "texte": {
+    "recall@5": 0.7,
+    "ndcg@5": 0.4125,
+    "mrr@10": 0.4863,
+    "n": 40
+   },
+   "image": {
+    "recall@5": 0.5882,
+    "ndcg@5": 0.4042,
+    "mrr@10": 0.5294,
+    "n": 17
+   }
+  },
+  "texte + image, reranker d'origine": {
+   "texte": {
+    "recall@5": 0.875,
+    "ndcg@5": 0.5784,
+    "mrr@10": 0.7079,
+    "n": 40
+   },
+   "image": {
+    "recall@5": 0.7059,
+    "ndcg@5": 0.5664,
+    "mrr@10": 0.7059,
+    "n": 17
+   }
+  }
+ }
+}

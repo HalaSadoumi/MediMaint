@@ -1,0 +1,898 @@
+{
+ "documents": [
+  {
+   "document_id": "aide_bilirubinometer",
+   "title": "Aide-mémoire - Bilirubinomètre",
+   "type": "aide-mémoire",
+   "equipment_type": "bilirubinometer",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Bilirubinometer_Final-WEB_12-13-24.pdf",
+   "sha256": "59b43790cb33ef5a6eb943412ed66f8d2d346977d55ff3cc757af2b70f8b2f4e"
+  },
+  {
+   "document_id": "aide_flow_splitter",
+   "title": "Aide-mémoire - Répartiteur de débit d'oxygène",
+   "type": "aide-mémoire",
+   "equipment_type": "flow_splitter",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Flow-Splitter_Final-WEB_12-13-24.pdf",
+   "sha256": "c8f1d79f826ce2f690583bd6887d831d4e48351d67c9448346c1f00bde76655f"
+  },
+  {
+   "document_id": "aide_glucometer_accuchekactive",
+   "title": "Aide-mémoire - Glucomètre Accu-Chek Active",
+   "type": "aide-mémoire",
+   "equipment_type": "glucometer",
+   "brand": "Accu-Chek Active",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Glucometer-ACActive_Final-WEB_12-13-24.pdf",
+   "sha256": "37fb5d037a927e1be03b614d6d87252935861242c9af6cd0c49b8cfc58e90ba3"
+  },
+  {
+   "document_id": "aide_glucometer_accuchekinstant",
+   "title": "Aide-mémoire - Glucomètre Accu-Chek Instant",
+   "type": "aide-mémoire",
+   "equipment_type": "glucometer",
+   "brand": "Accu-Chek Instant",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Glucometer-ACInstant_Final-WEB_12-13-24.pdf",
+   "sha256": "1222ad339ea25b20cb081853163d592af49235c941f52686fd4716821ef61354"
+  },
+  {
+   "document_id": "aide_haemoglobinometer_diaspect",
+   "title": "Aide-mémoire - Hémoglobinomètre DiaSpect",
+   "type": "aide-mémoire",
+   "equipment_type": "haemoglobinometer",
+   "brand": "DiaSpect",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Haemoglobinometer-Diaspect_Final-WEB_12-16-24.pdf",
+   "sha256": "8b69679312dd865a5fe4857f047e05cda77201ca1c5c91eaab8a8cbfb104a943"
+  },
+  {
+   "document_id": "aide_haemoglobinometer_hemocue",
+   "title": "Aide-mémoire - Hémoglobinomètre HemoCue",
+   "type": "aide-mémoire",
+   "equipment_type": "haemoglobinometer",
+   "brand": "HemoCue",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Haemoglobinometer-Hemocue_Final-WEB_12-16-24.pdf",
+   "sha256": "ef0ea834ea3e43d2c317dd9b56a086a72c8a99aa3c92520ee1764d148d0df7a9"
+  },
+  {
+   "document_id": "aide_oxygen_concentrator_airsep",
+   "title": "Aide-mémoire - Concentrateur d'oxygène AirSep",
+   "type": "aide-mémoire",
+   "equipment_type": "oxygen_concentrator",
+   "brand": "AirSep",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Oxygen-Concentrator-AirSep_Final-WEB_12-13-24.pdf",
+   "sha256": "8bf743df489815b2ec7b42bf48e72fb19ebefbdebf4609906dcc923f73438597"
+  },
+  {
+   "document_id": "aide_oxygen_concentrator_canta",
+   "title": "Aide-mémoire - Concentrateur d'oxygène Canta",
+   "type": "aide-mémoire",
+   "equipment_type": "oxygen_concentrator",
+   "brand": "Canta",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Oxygen-Concentrator-Canta_Final-WEB_12-13-24.pdf",
+   "sha256": "53c4ad49744de6a9284d7f287bd5d6dc8b9ec98ec04d3913135cc47021ff8e67"
+  },
+  {
+   "document_id": "aide_oxygen_concentrator_longfian",
+   "title": "Aide-mémoire - Concentrateur d'oxygène Longfian",
+   "type": "aide-mémoire",
+   "equipment_type": "oxygen_concentrator",
+   "brand": "Longfian",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Oxygen-Concentrator-Longfian_Final-WEB_12-13-24.pdf",
+   "sha256": "7bf8f64a67b33aa98be25b3d05762a1f66c5b6fefb285cdd6c2e338dc2e56fa6"
+  },
+  {
+   "document_id": "aide_phototherapy_colibri",
+   "title": "Aide-mémoire - Lampe de photothérapie Colibri",
+   "type": "aide-mémoire",
+   "equipment_type": "phototherapy",
+   "brand": "Colibri",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Phototherapy-Colibri_Final-WEB_12-13-24.pdf",
+   "sha256": "af62abb428d6577cddd06f43f029498f60b1b5b409b2f62f1da105457d12364c"
+  },
+  {
+   "document_id": "aide_phototherapy_phoenix",
+   "title": "Aide-mémoire - Lampe de photothérapie Phoenix",
+   "type": "aide-mémoire",
+   "equipment_type": "phototherapy",
+   "brand": "Phoenix",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Phototherapy-Phoenix_Final-WEB_12-13-24.pdf",
+   "sha256": "8a903b9d7c6c1293408cae31df12060071e3300830d2a5d9c4cb6f6136dfdefc"
+  },
+  {
+   "document_id": "aide_pulse_oximeter",
+   "title": "Aide-mémoire - Oxymètre de pouls",
+   "type": "aide-mémoire",
+   "equipment_type": "pulse_oximeter",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Pulse-Oximeter_Final-WEB_12-13-24.pdf",
+   "sha256": "cd06c3bdfe6d0d18cf0161bcec81fe60f6660bb45564d8fe2454cb61939aec6e"
+  },
+  {
+   "document_id": "aide_radiant_warmer_phoenix",
+   "title": "Aide-mémoire - Table chauffante radiante Phoenix",
+   "type": "aide-mémoire",
+   "equipment_type": "radiant_warmer",
+   "brand": "Phoenix",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Radiant-Warmer-Phoenix_Final-WEB_12-13-24.pdf",
+   "sha256": "feed2446d11112e4ee70a60ff782a8ab11169f6b0ceb439b826a5c1851844d88"
+  },
+  {
+   "document_id": "aide_radiant_warmer_wallaby",
+   "title": "Aide-mémoire - Table chauffante radiante Wallaby",
+   "type": "aide-mémoire",
+   "equipment_type": "radiant_warmer",
+   "brand": "Wallaby",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Radiant-Warmer-Wallaby_Final-WEB_12-13-24.pdf",
+   "sha256": "949679ff5f762a5f0be4d4385f63190ffcad950c74adfd147e30de6fa7fa102d"
+  },
+  {
+   "document_id": "aide_suction_pump_acare",
+   "title": "Aide-mémoire - Aspirateur de mucosités Acare",
+   "type": "aide-mémoire",
+   "equipment_type": "suction_pump",
+   "brand": "Acare",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Suction-Pump-Acare_Final-WEB_12-13-24.pdf",
+   "sha256": "c2e1f22019e4235052d7a9d88d2fc112858c623a7ad7e3072ec4ae8f0f8c683e"
+  },
+  {
+   "document_id": "aide_suction_pump_aspeed",
+   "title": "Aide-mémoire - Aspirateur de mucosités Aspeed",
+   "type": "aide-mémoire",
+   "equipment_type": "suction_pump",
+   "brand": "Aspeed",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Job-Aid_Suction-Pump-Aspeed_Final-WEB_12-13-24.pdf",
+   "sha256": "5049a9a29ef526be38c4d75616a569aa59850ee568191b99ca21ba1a534fbfa1"
+  },
+  {
+   "document_id": "module_bilirubinometer",
+   "title": "Module technique - Bilirubinomètre",
+   "type": "module technique",
+   "equipment_type": "bilirubinometer",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Bilirubinometer_Final-WEB_12-11-24.pdf",
+   "sha256": "21b41a7b08bfa4e2d06381fe98eabf299d58b9fc985b06d6f93bb4ccea80c96a"
+  },
+  {
+   "document_id": "module_flow_splitter",
+   "title": "Module technique - Répartiteur de débit d'oxygène",
+   "type": "module technique",
+   "equipment_type": "flow_splitter",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Flow-Splitter_Final-WEB_12-12-2024.pdf",
+   "sha256": "49c2280de5849b5ab080bef74582d95d27a46b27f3601a9a99a0896282467827"
+  },
+  {
+   "document_id": "module_oxygen_concentrator",
+   "title": "Module technique - Concentrateur d'oxygène",
+   "type": "module technique",
+   "equipment_type": "oxygen_concentrator",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Oxygen-Concentrator_Final-WEB_12-12-2024.pdf",
+   "sha256": "8302e53f01b9c6f1bfb7496b861aaeda5f5b546eb8602c151dc277ecae2a7c88"
+  },
+  {
+   "document_id": "module_oxygen_cylinder",
+   "title": "Module technique - Bouteille d'oxygène",
+   "type": "module technique",
+   "equipment_type": "oxygen_cylinder",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Oxygen-Cylinder_Final-WEB_12-12-2024.pdf",
+   "sha256": "fc349105b96dcf609cedeeedfb0b20b527e80e1494ee26d0c94cd4f8a6f78b45"
+  },
+  {
+   "document_id": "module_glucometer",
+   "title": "Module technique - Glucomètre",
+   "type": "module technique",
+   "equipment_type": "glucometer",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_POC-Glucometer_Final-WEB_12-11-2024.pdf",
+   "sha256": "655b5b0c4dfae9cc28e97c8a4a101d41b6901c0e2b4f320edca95f7ecc184804"
+  },
+  {
+   "document_id": "module_haemoglobinometer",
+   "title": "Module technique - Hémoglobinomètre",
+   "type": "module technique",
+   "equipment_type": "haemoglobinometer",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_POC-Haemoglobinometer_Final-WEB_12-11-2024.pdf",
+   "sha256": "d38f166d150944dbe9dd1f29016584c19531f144d147f62ff1d908b7e84468fa"
+  },
+  {
+   "document_id": "module_phototherapy",
+   "title": "Module technique - Lampe de photothérapie",
+   "type": "module technique",
+   "equipment_type": "phototherapy",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Phototherapy_Final-WEB_12-11-2024.pdf",
+   "sha256": "e031a0f5b5659b894150a1634e0a699b88acc40293cfc776503eb54ed2882766"
+  },
+  {
+   "document_id": "module_pulse_oximeter",
+   "title": "Module technique - Oxymètre de pouls",
+   "type": "module technique",
+   "equipment_type": "pulse_oximeter",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Pulse-Oximeter_Final-WEB_12-11-2024.pdf",
+   "sha256": "50222ef438606a838fa5de4ca645d637c12500d4e07adecd32e100d647bd0170"
+  },
+  {
+   "document_id": "module_radiant_warmer",
+   "title": "Module technique - Table chauffante radiante",
+   "type": "module technique",
+   "equipment_type": "radiant_warmer",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Radiant-Warmer_Final-WEB_12-11-2024.pdf",
+   "sha256": "37e42371b0d718595f8853e771b258edf3fb68de77472ca1298cb21004d5dbe6"
+  },
+  {
+   "document_id": "module_suction_pump",
+   "title": "Module technique - Aspirateur de mucosités",
+   "type": "module technique",
+   "equipment_type": "suction_pump",
+   "brand": null,
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BME-Module_Suction-Pump_Final-WEB_12-12-2024.pdf",
+   "sha256": "686990b5c4204899a75cb3fb222376df375e8a8ba69f19227d0f5f6a0d8a7725"
+  },
+  {
+   "document_id": "module_bcpap",
+   "title": "Module technique - CPAP à bulles",
+   "type": "module technique",
+   "equipment_type": "bcpap",
+   "brand": null,
+   "version": "2024-08",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/08/BME-Module_bCPAP_Final_08-06-2024.pdf",
+   "sha256": "3c239f191119ee203f84576e195fc00c95502d24c23403011094d9d33616f6f4"
+  },
+  {
+   "document_id": "aide_temperature_monitor_celsi",
+   "title": "Aide-mémoire - Moniteur de température continu Celsi",
+   "type": "aide-mémoire",
+   "equipment_type": "temperature_monitor",
+   "brand": "Celsi",
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/04/BMET-Job-Aid_CTM-Celsi-Monitor_Final-WEB_04-10-2025.pdf",
+   "sha256": "df13c398d2e5727aef987cc76b4ee6606eb4d6123862800c54c05cf500f13c95"
+  },
+  {
+   "document_id": "aide_phototherapy_fanem",
+   "title": "Aide-mémoire - Lampe de photothérapie Fanem",
+   "type": "aide-mémoire",
+   "equipment_type": "phototherapy",
+   "brand": "Fanem",
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/04/BMET-Job-Aid_Phototherapy-Fanem_Final-WEB_04-10-25.pdf",
+   "sha256": "0bee8c9799cf153c3aab9f34290b5920f422a0e817ae4d042e925f0c97ca91ad"
+  },
+  {
+   "document_id": "aide_phototherapy_nbdavid",
+   "title": "Aide-mémoire - Lampe de photothérapie NBDavid",
+   "type": "aide-mémoire",
+   "equipment_type": "phototherapy",
+   "brand": "NBDavid",
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/04/BMET-Job-Aid_Phototherapy-NBDavid_Final-WEB_04-15-25.pdf",
+   "sha256": "7246b7042409c25c1b2ba562961893861ac93af425964bf8c6e06767f7f0da7a"
+  },
+  {
+   "document_id": "aide_radiant_warmer_fanem",
+   "title": "Aide-mémoire - Table chauffante radiante Fanem",
+   "type": "aide-mémoire",
+   "equipment_type": "radiant_warmer",
+   "brand": "Fanem",
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/04/BMET-Job-Aid_Radiant-Warmer-Fanem_Final-WEB_04-15-25.pdf",
+   "sha256": "c36269a3db172d4a569aa69054849f6497da9280d773248e70c5c53b0025ca58"
+  },
+  {
+   "document_id": "aide_radiant_warmer_nbdavid",
+   "title": "Aide-mémoire - Table chauffante radiante NBDavid",
+   "type": "aide-mémoire",
+   "equipment_type": "radiant_warmer",
+   "brand": "NBDavid",
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/04/BMET-Job-Aid_Radiant-Warmer-NBDavid_Final-WEB_04-15-25.pdf",
+   "sha256": "db5b3b7177f38a2475f492943a42aff3349ca8cc67aa7fe45ae423332f5bf146"
+  },
+  {
+   "document_id": "aide_suction_pump_aspiret",
+   "title": "Aide-mémoire - Aspirateur de mucosités Aspiret",
+   "type": "aide-mémoire",
+   "equipment_type": "suction_pump",
+   "brand": "Aspiret",
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/04/BMET-Job-Aid_Suction-Pump-ASPIRET_Final-WEB_04-15-25.pdf",
+   "sha256": "14e9a6dba11efde329c435ff00386fd5316822cf454ec1a4ff908fcc752dfe41"
+  },
+  {
+   "document_id": "aide_suction_pump_fazzini",
+   "title": "Aide-mémoire - Aspirateur de mucosités Fazzini",
+   "type": "aide-mémoire",
+   "equipment_type": "suction_pump",
+   "brand": "Fazzini",
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/11/BMET-Job-Aid_Suction-Pump-Fazzini_Final-WEB_04-15-25.pdf",
+   "sha256": "c47f2d1d3676d5ae891d87808385998617e5c13199c7eebc0d73c468839382ae"
+  },
+  {
+   "document_id": "aide_bcpap_diamedica",
+   "title": "Aide-mémoire - CPAP à bulles Diamedica",
+   "type": "aide-mémoire",
+   "equipment_type": "bcpap",
+   "brand": "Diamedica",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BMET-Job-Aid_bCPAP-Diamedica_Final-WEB_12-16-2024.pdf",
+   "sha256": "a2d6b94cb52c89a616bf7090e2d229af0cda2abcd660460bc1619467f480c6d0"
+  },
+  {
+   "document_id": "aide_bcpap_pumani",
+   "title": "Aide-mémoire - CPAP à bulles Pumani",
+   "type": "aide-mémoire",
+   "equipment_type": "bcpap",
+   "brand": "Pumani",
+   "version": "2024-12",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2024/12/BMET-Job-Aid_bCPAP-Pumani_Final-WEB_12-16-2024.pdf",
+   "sha256": "fcf021a7bd53ffa019378efb399e3a851a02632e16dd6bc07e282f691fb61024"
+  },
+  {
+   "document_id": "module_temperature_monitor",
+   "title": "Module technique - Moniteur de température continu",
+   "type": "module technique",
+   "equipment_type": "temperature_monitor",
+   "brand": null,
+   "version": "2025-04",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": [
+    "neonatalogie",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/04/BMET-Module_CTM_Final-WEB_04-15-2025.pdf",
+   "sha256": "2e41fbe887877347cd2cecc24053119b864e9e91785c08c5fc3f18884795771b"
+  },
+  {
+   "document_id": "aide_oxygen_cylinder",
+   "title": "Aide-mémoire - Bouteille d'oxygène",
+   "type": "aide-mémoire",
+   "equipment_type": "oxygen_cylinder",
+   "brand": null,
+   "version": "2025-06",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "© NEST360, licence non indiquée dans le fichier (usage local, non redistribué)",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2025/06/Job-Aid_Oxygen-Cylinder-Safety_Final-WEB_2025-06-16.pdf",
+   "sha256": "057d2e3ed4bf48ce64c7c1bde8d13231c11470f4967a95e9e215652c13de140b"
+  },
+  {
+   "document_id": "corrige_bcpap",
+   "title": "Corrigé de mise en situation - CPAP à bulles",
+   "type": "corrigé formateur",
+   "equipment_type": "bcpap",
+   "brand": null,
+   "version": "2021",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": [
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2021/04/Technical-Scenarios-BCPAP.pdf",
+   "sha256": "9e981377e5d58964330e6211675d21837fac9210277d1b90ad64573445ddf005"
+  },
+  {
+   "document_id": "corrige_flow_splitter",
+   "title": "Corrigé de mise en situation - Répartiteur de débit d'oxygène",
+   "type": "corrigé formateur",
+   "equipment_type": "flow_splitter",
+   "brand": null,
+   "version": "2021",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": [
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2021/04/Technical-Scenarios-Flow-Spitter.pdf",
+   "sha256": "e16258aafaac2f2a8a6795b77d47506a1d155069e8468a5f1074c99d414693a1"
+  },
+  {
+   "document_id": "corrige_glucometer",
+   "title": "Corrigé de mise en situation - Glucomètre",
+   "type": "corrigé formateur",
+   "equipment_type": "glucometer",
+   "brand": null,
+   "version": "2021",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": [
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2021/04/Technical-Scenarios-Glucometer.pdf",
+   "sha256": "8bf7768a18d7b7bdfbb55e74aa977f65d615a628813cf29e96acafcf9b78940d"
+  },
+  {
+   "document_id": "corrige_phototherapy",
+   "title": "Corrigé de mise en situation - Lampe de photothérapie",
+   "type": "corrigé formateur",
+   "equipment_type": "phototherapy",
+   "brand": null,
+   "version": "2021",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": [
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2021/04/Technical-Scenarios-Phototheraphy-Light.pdf",
+   "sha256": "f83f29fe76434378da012c67d298291991c6f4c0e2ebc4dea3415ddc83ac2ab1"
+  },
+  {
+   "document_id": "corrige_pulse_oximeter",
+   "title": "Corrigé de mise en situation - Oxymètre de pouls",
+   "type": "corrigé formateur",
+   "equipment_type": "pulse_oximeter",
+   "brand": null,
+   "version": "2021",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": [
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2021/04/Technical-Scenarios-Pulse-Oximeter.pdf",
+   "sha256": "e2c288098fec306bbad03d9baf8466d1d52ab4c023429c21a61d51ba9bbfd5ee"
+  },
+  {
+   "document_id": "corrige_radiant_warmer",
+   "title": "Corrigé de mise en situation - Table chauffante radiante",
+   "type": "corrigé formateur",
+   "equipment_type": "radiant_warmer",
+   "brand": null,
+   "version": "2021",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": [
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2021/04/Technical-Scenarios-Radiant-Warmer.pdf",
+   "sha256": "d47376e4bdca1f6c0fb36f9932aa7dbdd0a52520ba9dbb1007cb960981a1d860"
+  },
+  {
+   "document_id": "corrige_suction_pump",
+   "title": "Corrigé de mise en situation - Aspirateur de mucosités",
+   "type": "corrigé formateur",
+   "equipment_type": "suction_pump",
+   "brand": null,
+   "version": "2021",
+   "language": "en",
+   "publisher": "NEST360",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": [
+    "responsables"
+   ],
+   "url": "https://nest360.org/wp-content/uploads/2021/04/Technical-Scenarios-Suction-Pump.pdf",
+   "sha256": "6a45473b4da67ede69118e4c257f8fb5ab45d77248b6f5f56ed0b45ccecb10d5"
+  },
+  {
+   "document_id": "oms_concentrateurs",
+   "title": "OMS - Spécifications techniques pour les concentrateurs d'oxygène",
+   "type": "spécification technique",
+   "equipment_type": "oxygen_concentrator",
+   "brand": null,
+   "version": "2016",
+   "language": "fr",
+   "publisher": "Organisation mondiale de la Santé",
+   "licence": "CC BY-NC-SA 3.0 IGO",
+   "access": [
+    "respiratoire",
+    "responsables"
+   ],
+   "url": "https://iris.who.int/server/api/core/bitstreams/0a55dc07-92c3-4447-8086-d8af89740373/content",
+   "sha256": "62a47d35e409c1e9ac5aea27259541bdfdf20a5252ba442c307f39394bca0f57"
+  }
+ ],
+ "photos": [
+  {
+   "file": "concentrateur_devilbiss.jpg",
+   "equipment_type": "oxygen_concentrator",
+   "title": "File:Home oxygen concentrator.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Home_oxygen_concentrator.jpg/960px-Home_oxygen_concentrator.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:Home_oxygen_concentrator.jpg",
+   "licence": "CC BY-SA 2.0 uk",
+   "author": "The original uploader was GiollaUidir at English Wikipedia."
+  },
+  {
+   "file": "concentrateur_invacare.jpg",
+   "equipment_type": "oxygen_concentrator",
+   "title": "File:Invacare Perfecto 2 Oxygen Concentrator.JPG",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Invacare_Perfecto_2_Oxygen_Concentrator.JPG/960px-Invacare_Perfecto_2_Oxygen_Concentrator.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:Invacare_Perfecto_2_Oxygen_Concentrator.JPG",
+   "licence": "CC BY-SA 3.0",
+   "author": "BrokenSphere"
+  },
+  {
+   "file": "concentrateur_inogen.jpg",
+   "equipment_type": "oxygen_concentrator",
+   "title": "File:Portable Oxygen Concentrator by Inogen.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/0/04/Portable_Oxygen_Concentrator_by_Inogen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "source": "https://commons.wikimedia.org/wiki/File:Portable_Oxygen_Concentrator_by_Inogen.jpg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Oxystore"
+  },
+  {
+   "file": "concentrateur_zeno.jpg",
+   "equipment_type": "oxygen_concentrator",
+   "title": "File:Zen-O portable oxygen concentrator.jpeg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Zen-O_portable_oxygen_concentrator.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "source": "https://commons.wikimedia.org/wiki/File:Zen-O_portable_oxygen_concentrator.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Donaldoleforo"
+  },
+  {
+   "file": "glucometre_accuchek.jpg",
+   "equipment_type": "glucometer",
+   "title": "File:Accu-Chek.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Accu-Chek.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "source": "https://commons.wikimedia.org/wiki/File:Accu-Chek.jpg",
+   "licence": "CC BY-SA 3.0",
+   "author": "Flothi at German Wikipedia"
+  },
+  {
+   "file": "glucometre_aviva.jpg",
+   "equipment_type": "glucometer",
+   "title": "File:Accu-Chek Aviva 2.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Accu-Chek_Aviva_2.jpg/960px-Accu-Chek_Aviva_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:Accu-Chek_Aviva_2.jpg",
+   "licence": "CC BY-SA 3.0",
+   "author": "Fotograf: Animagus"
+  },
+  {
+   "file": "glucometres_divers.jpg",
+   "equipment_type": "glucometer",
+   "title": "File:Glucose meters.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/3/38/Glucose_meters.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "source": "https://commons.wikimedia.org/wiki/File:Glucose_meters.jpg",
+   "licence": "Public domain",
+   "author": "Christidy at English Wikipedia"
+  },
+  {
+   "file": "bouteilles_oxygene.jpg",
+   "equipment_type": "oxygen_cylinder",
+   "title": "File:Oxygène médical en bouteille.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Oxyg%C3%A8ne_m%C3%A9dical_en_bouteille.jpg/960px-Oxyg%C3%A8ne_m%C3%A9dical_en_bouteille.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:Oxyg%C3%A8ne_m%C3%A9dical_en_bouteille.jpg",
+   "licence": "CC BY-SA 3.0",
+   "author": "Cjp24"
+  },
+  {
+   "file": "detendeur_oxygene.jpg",
+   "equipment_type": "oxygen_cylinder",
+   "title": "File:Pressure regulator by AGA.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Pressure_regulator_by_AGA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "source": "https://commons.wikimedia.org/wiki/File:Pressure_regulator_by_AGA.jpg",
+   "licence": "CC BY-SA 3.0",
+   "author": "Cjp24"
+  },
+  {
+   "file": "oxymetre_exterieur.jpg",
+   "equipment_type": "pulse_oximeter",
+   "title": "File:020220209 134149 pulse oximeter.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/020220209_134149_pulse_oximeter.jpg/960px-020220209_134149_pulse_oximeter.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:020220209_134149_pulse_oximeter.jpg",
+   "licence": "CC BY-SA 4.0",
+   "author": "Silar"
+  },
+  {
+   "file": "oxymetre_choicemmed.jpg",
+   "equipment_type": "pulse_oximeter",
+   "title": "File:OxyWatch C20 Pulse Oximeter.png",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/OxyWatch_C20_Pulse_Oximeter.png/960px-OxyWatch_C20_Pulse_Oximeter.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:OxyWatch_C20_Pulse_Oximeter.png",
+   "licence": "CC BY-SA 3.0",
+   "author": "Thinkpaul"
+  },
+  {
+   "file": "oxymetre_pulox.jpg",
+   "equipment_type": "pulse_oximeter",
+   "title": "File:Pulox Pulse Oximeter.JPG",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Pulox_Pulse_Oximeter.JPG/960px-Pulox_Pulse_Oximeter.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:Pulox_Pulse_Oximeter.JPG",
+   "licence": "CC0",
+   "author": "Stefan Bellini"
+  },
+  {
+   "file": "oxymetre_poignet.jpg",
+   "equipment_type": "pulse_oximeter",
+   "title": "File:Wrist-oximeter.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Wrist-oximeter.jpg/960px-Wrist-oximeter.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "source": "https://commons.wikimedia.org/wiki/File:Wrist-oximeter.jpg",
+   "licence": "CC0",
+   "author": "UusiAjaja"
+  }
+ ]
+}

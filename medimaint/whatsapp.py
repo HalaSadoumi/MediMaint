@@ -1,0 +1,183 @@
+"""Client WhatsApp (API officielle Cloud de Meta), réservé aux numéros de WHATSAPP_USERS.
+
+Usage : uv run uvicorn medimaint.whatsapp:app --port 8020
+Seul ce petit service est exposé sur Internet (tunnel HTTPS vers le port 8020) ; l'API reste locale.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import re
+from collections import OrderedDict
+from functools import lru_cache
+
+import httpx
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+
+from medimaint.agent.graph import principal_of
+from medimaint.config import get_settings
+from medimaint.security import issue_access_token
+
+log = logging.getLogger("medimaint.whatsapp")
+logging.getLogger("httpx").setLevel(logging.WARNING)        # pas de numéro ni d'identifiant dans les journaux
+TEXT_LIMIT = 4000
+HELP = ("Posez une question de maintenance ou envoyez une photo avec une légende.\n"
+        "Pour l'historique ou un ticket, commencez par l'identifiant de l'équipement, par exemple :\n"
+        "CONC-AIRSEP aucun débit, prépare un ticket")
+
+
+def allowed_users() -> dict[str, str]:
+    """« 212600000000:amina,212611111111:karim » -> {numéro: compte}."""
+    pairs = (p.split(":", 1) for p in get_settings().whatsapp_users.split(",") if ":" in p)
+    return {re.sub(r"\D", "", number): user.strip() for number, user in pairs}
+
+
+def format_result(result: dict) -> str:
+    r = result["response"]
+    lines = [r["answer"]]
+    if r["clarification_question"]:
+        lines.append(f"\n{r['clarification_question']}")
+    for title, items in (("Observé sur la photo", r["visual_observations"]),
+                         ("Hypothèses non confirmées", r["hypotheses"]), ("À vérifier", r["uncertainties"])):
+        if items:
+            lines.append(f"\n*{title}*\n" + "\n".join(f"- {i}" for i in items))
+    if r["citations"]:
+        lines.append("\n*Sources*\n" + "\n".join(f"- {c['document_id']}, page {c['page']}" for c in r["citations"]))
+    return "\n".join(lines) + f"\n\n_{result['disclaimer']}_"
+
+
+class WhatsApp:
+    def __init__(self, meta: httpx.Client, api: httpx.Client) -> None:
+        self.meta, self.api = meta, api
+        self.seen: OrderedDict[str, None] = OrderedDict()
+
+    # ------------------------------------------------------------------- envoi
+    def _send(self, to: str, body: dict) -> None:
+        path = f"{get_settings().whatsapp_phone_number_id}/messages"
+        response = self.meta.post(path, json={"messaging_product": "whatsapp", "to": to, **body})
+        if response.is_error:
+            log.error("envoi refusé par Meta : HTTP %s", response.status_code)
+
+    def text(self, to: str, text: str) -> None:
+        for i in range(0, len(text), TEXT_LIMIT):
+            self._send(to, {"type": "text", "text": {"body": text[i:i + TEXT_LIMIT], "preview_url": False}})
+
+    def ask_approval(self, to: str, result: dict) -> None:
+        """Le contenu intégral est envoyé d'abord ; l'empreinte du texte affiché est dans le bouton."""
+        a = result["response"]["proposed_action"]
+        self.text(to, f"*Ticket à valider ({a['equipment_id']})*\nTitre : {a['title']}\n\n{a['description']}")
+        buttons = [{"type": "reply", "reply": {"id": f"approve:{result['run_id']}:{a['content_sha256']}",
+                                               "title": "Approuver"}},
+                   {"type": "reply", "reply": {"id": f"reject:{result['run_id']}", "title": "Rejeter"}}]
+        self._send(to, {"type": "interactive", "interactive": {
+            "type": "button", "body": {"text": "Créer ce ticket exactement comme affiché ci-dessus ? "
+                                               "Pour le modifier, utilisez l'interface web."},
+            "action": {"buttons": buttons}}})
+
+    def deliver(self, to: str, response: httpx.Response, decision: bool = False) -> None:
+        if response.is_error:
+            detail = response.json().get("detail")
+            self.text(to, detail if isinstance(detail, str) else "Demande refusée.")
+            return
+        result = response.json()
+        ticket = result.get("ticket")
+        if not decision:
+            self.text(to, format_result(result))
+        elif ticket:
+            self.text(to, f"Ticket {ticket['id']} créé." if "id" in ticket else ticket["detail"])
+        elif not result["awaiting_approval"]:
+            self.text(to, "Ticket rejeté : rien n'a été créé.")
+        if result["awaiting_approval"]:
+            self.ask_approval(to, result)
+
+    # --------------------------------------------------------------- réception
+    def _headers(self, sender: str) -> dict:
+        token = issue_access_token(principal_of(allowed_users()[sender]), minutes=5)
+        return {"Authorization": f"Bearer {token}"}
+
+    def _media(self, media_id: str) -> bytes:
+        info = self.meta.get(media_id).raise_for_status().json()
+        return self.meta.get(info["url"]).raise_for_status().content
+
+    def first_time(self, message_id: str) -> bool:
+        """Meta renvoie un message tant qu'il n'est pas acquitté : ne le traiter qu'une fois."""
+        if message_id in self.seen:
+            return False
+        self.seen[message_id] = None
+        if len(self.seen) > 1000:
+            self.seen.popitem(last=False)
+        return True
+
+    def handle(self, message: dict) -> None:
+        sender = message["from"]
+        if sender not in allowed_users():
+            log.warning("message d'un numéro non autorisé ignoré")
+            return                      # aucune réponse : ne pas révéler le service
+        try:
+            self._dispatch(sender, message)
+        except (httpx.HTTPError, KeyError, ValueError) as exc:
+            log.error("message non traité : %s", type(exc).__name__)
+            self.text(sender, "Le traitement a échoué. Réessayez dans un instant.")
+
+    def _dispatch(self, sender: str, message: dict) -> None:
+        kind = message["type"]
+        if kind == "interactive":
+            action, run, *digest = message["interactive"]["button_reply"]["id"].split(":")
+            body = {"action": action} | ({"content_sha256": digest[0]} if digest else {})
+            self.deliver(sender, self.api.post(f"/runs/{run}/decision", json=body, headers=self._headers(sender)),
+                         decision=True)
+            return
+        if kind not in ("text", "image"):
+            self.text(sender, HELP)
+            return
+        text = (message["text"]["body"] if kind == "text" else message["image"].get("caption", "")).strip()
+        if kind == "text" and text.lower() in ("aide", "bonjour", "salut", "help", "start"):
+            self.text(sender, HELP)
+            return
+        data = {"question": text or "Identifie cet équipement et indique les vérifications documentées utiles."}
+        known = {e["id"] for e in self.api.get("/equipment", headers=self._headers(sender)).raise_for_status().json()}
+        first, _, rest = text.partition(" ")
+        if first.upper() in known and rest.strip():
+            data = {"question": rest.strip(), "equipment_id": first.upper()}
+        files = {"photo": ("photo.jpg", self._media(message["image"]["id"]))} if kind == "image" else None
+        self.deliver(sender, self.api.post("/ask", data=data, files=files, headers=self._headers(sender)))
+
+
+@lru_cache
+def get_client() -> WhatsApp:
+    s = get_settings()
+    meta = httpx.Client(base_url=f"https://graph.facebook.com/{s.whatsapp_api_version}/", timeout=30,
+                        headers={"Authorization": f"Bearer {s.whatsapp_token.get_secret_value()}"})
+    return WhatsApp(meta, httpx.Client(base_url=s.api_url, timeout=120))
+
+
+app = FastAPI(title="MediMaint WhatsApp", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.get("/webhook")
+def verify(request: Request) -> Response:
+    """Vérification demandée par Meta à l'enregistrement du webhook."""
+    q, expected = request.query_params, get_settings().whatsapp_verify_token.get_secret_value()
+    if expected and q.get("hub.mode") == "subscribe" and hmac.compare_digest(
+            q.get("hub.verify_token", "").encode(), expected.encode()):
+        return Response(q.get("hub.challenge", ""), media_type="text/plain")
+    raise HTTPException(403)
+
+
+@app.post("/webhook")
+async def receive(request: Request, tasks: BackgroundTasks) -> dict:
+    """Refuse tout message dont la signature HMAC n'a pas été produite avec le secret de l'application Meta."""
+    raw, secret = await request.body(), get_settings().whatsapp_app_secret.get_secret_value()
+    signature = request.headers.get("x-hub-signature-256", "")
+    expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    if not secret or not hmac.compare_digest(signature.encode(), expected.encode()):
+        raise HTTPException(403)
+    client = get_client()
+    for entry in json.loads(raw).get("entry", []):
+        for change in entry.get("changes", []):
+            for message in change.get("value", {}).get("messages", []):
+                if client.first_time(message["id"]):
+                    tasks.add_task(client.handle, message)     # acquitter tout de suite, traiter ensuite
+    return {"status": "ok"}

@@ -1,0 +1,9 @@
+.venv
+.env
+.git
+data
+mlruns
+mlflow.db
+**/__pycache__
+corpus/pdf
+corpus/photos

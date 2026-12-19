@@ -1,0 +1,73 @@
+"""Installation en une commande : secrets, corpus réel, base, index.
+
+Usage : uv run python -m scripts.setup
+"""
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import sys
+
+from cryptography.fernet import Fernet
+
+from medimaint.config import ROOT, get_settings
+
+
+def ensure_env() -> None:
+    path = ROOT / ".env"
+    text = path.read_text(encoding="utf-8") if path.exists() else (ROOT / ".env.example").read_text(encoding="utf-8")
+    for name, make in (("JWT_SECRET", lambda: secrets.token_urlsafe(48)),
+                       ("APPROVAL_SECRET", lambda: secrets.token_urlsafe(48)),
+                       ("DATA_KEY", lambda: Fernet.generate_key().decode()),
+                       ("DEMO_PASSWORD", lambda: secrets.token_urlsafe(9)),
+                       ("WHATSAPP_VERIFY_TOKEN", lambda: secrets.token_urlsafe(24)),
+                       ("MINIO_SECRET_KEY", lambda: secrets.token_urlsafe(24))):
+        if not re.search(rf"^{name}=.+$", text, re.MULTILINE):
+            line = f"{name}={make()}"
+            text = re.sub(rf"^{name}=$", line, text, flags=re.MULTILINE) if re.search(rf"^{name}=$", text, re.MULTILINE) \
+                else f"{text.rstrip()}\n{line}\n"
+    path.write_text(text, encoding="utf-8")
+    get_settings.cache_clear()
+
+
+def seed_database() -> None:
+    from corpus.download import FDA_FILE
+    from corpus.equipment import ASSETS, NEONATALOGIE, RESPIRATOIRE, RESPONSABLES, TYPES
+    from medimaint.db import Equipment, Incident, User, session
+    from medimaint.security import MANAGER, hash_password
+
+    password = get_settings().demo_password.get_secret_value()
+    users = [("amina", "Technicienne respiratoire (fictive)", "technicien", [RESPIRATOIRE]),
+             ("karim", "Technicien néonatalogie (fictif)", "technicien", [NEONATALOGIE]),
+             ("leila", "Responsable maintenance (fictive)", MANAGER, [RESPIRATOIRE, NEONATALOGIE, RESPONSABLES])]
+    with session() as db:
+        for username, name, role, groups in users:
+            db.merge(User(username=username, full_name=name, role=role, groups=groups,
+                          password_hash=hash_password(password)))
+        for a in ASSETS:
+            t = TYPES[a["type"]]
+            db.merge(Equipment(id=a["id"], equipment_type=t.id, brand=a["brand"], family=t.family, group=t.group,
+                               name=f"{t.name}{' ' + a['brand'] if a['brand'] else ''}"))
+        for e in json.loads(FDA_FILE.read_text(encoding="utf-8")):
+            db.merge(Incident(report_number=e["report_number"], equipment_type=e["equipment_type"], date=e["date"],
+                              device_brand=(e["device_brand"] or "non indiquée")[:200],
+                              manufacturer=(e["manufacturer"] or "non indiqué")[:200],
+                              matched_brand=e["brand_query"], problems=e["problems"], narrative=e["narrative"]))
+        db.commit()
+
+
+def main() -> None:
+    if "--skip-env" not in sys.argv:        # en conteneur, les secrets viennent de l'environnement
+        ensure_env()
+    from corpus import download
+    from scripts import ingest
+    download.main()
+    seed_database()
+    ingest.run()
+    print("\nComptes de démonstration : amina (respiratoire), karim (néonatalogie), leila (responsable).")
+    print("Le mot de passe commun est la valeur DEMO_PASSWORD du fichier .env.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,96 @@
+"""RAG multimodal : recherche texte + image, fusion RRF, reranking, composant LangChain."""
+from __future__ import annotations
+
+from langchain_core.callbacks import CallbackManagerForRetrieverRun
+from langchain_core.documents import Document as LCDocument
+from langchain_core.retrievers import BaseRetriever
+from sqlalchemy import select
+
+from corpus.equipment import TYPES
+from medimaint.config import get_settings
+from medimaint.db import Element, session
+from medimaint.rag import encoders, index
+from medimaint.rag.query import strip_equipment, wants_figure
+
+
+def passage_text(e: Element, with_equipment: bool = False) -> str:
+    """Titre court puis extrait. Le nom d'équipement n'est ajouté que si la recherche n'est pas déjà filtrée."""
+    name = f"{TYPES[e.equipment_type].name} {e.brand or ''} | " if with_equipment else ""
+    return f"{name}{e.title.split(' > ')[-1]}\n{e.text}"
+
+
+def rrf(rankings: list[list[str]], weights: list[float] | None = None, k: int = 60) -> list[tuple[str, float]]:
+    """Reciprocal Rank Fusion pondérée."""
+    scores: dict[str, float] = {}
+    for ranking, weight in zip(rankings, weights or [1.0] * len(rankings), strict=True):
+        for rank, uid in enumerate(ranking, 1):
+            scores[uid] = scores.get(uid, 0.0) + weight / (k + rank)
+    return sorted(scores.items(), key=lambda item: -item[1])
+
+
+class MultimodalRetriever(BaseRetriever):
+    """Recherche limitée aux groupes autorisés de l'utilisateur."""
+    groups: tuple[str, ...]
+    equipment_type: str | None = None
+    brand: str | None = None
+    photo: bytes | None = None
+    use_visual: bool = True
+    top_k: int = 5
+
+    def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun | None = None
+                                ) -> list[LCDocument]:
+        s = get_settings()
+        figure_first = wants_figure(query)
+        if self.equipment_type:
+            query = strip_equipment(query, self.equipment_type)
+        scope = (self.groups, self.equipment_type, self.brand)
+        vector = encoders.embed_query(query)
+
+        def text(limit: int, **kw) -> list[str]:
+            return [u for u, _ in index.search("text", vector, *scope, limit, **kw)]
+
+        # Une recherche par langue : sinon les passages français masquent les manuels anglais.
+        rankings = [text(s.top_k_search, language="en", figure=False), text(8, language="fr", figure=False),
+                    text(6, figure=True)]
+        weights = [1.0, 0.8, 1.2 if figure_first else 0.5]
+        if self.use_visual:
+            rankings.append([u for u, _ in index.search("image", encoders.embed_visual_query(query), *scope, 6)])
+            weights.append(1.0 if figure_first else 0.4)
+            if self.photo:
+                import io
+
+                from PIL import Image
+                photo = encoders.embed_images([Image.open(io.BytesIO(self.photo)).convert("RGB")])[0]
+                rankings.append([u for u, _ in index.search("image", photo, *scope, 4)])
+                weights.append(0.6)
+        fused = rrf(rankings, weights)
+        with session() as db:
+            rows = {e.uid: e for e in db.scalars(select(Element).where(Element.uid.in_([u for u, _ in fused])))}
+        # Second contrôle d'accès, indépendant de l'index.
+        candidates = [(rows[u], score) for u, score in fused
+                      if u in rows and set(rows[u].groups) & set(self.groups)]
+        if not candidates:
+            return []
+        if encoders.reranker_version() != "none":
+            passages = [passage_text(e, with_equipment=not self.equipment_type) for e, _ in candidates]
+            scores = encoders.rerank_scores(query, passages)
+            candidates = sorted(((e, sc) for (e, _), sc in zip(candidates, scores, strict=True)), key=lambda c: -c[1])
+        order = {u: i for i, (u, _) in enumerate(fused)}
+        candidates = self._balance(candidates, figure_first, order)
+        return [LCDocument(page_content=e.text, metadata={
+            "uid": e.uid, "document_id": e.document_id, "version": e.version, "page": e.page,
+            "element_id": e.element_id, "kind": e.kind, "title": e.title, "equipment_type": e.equipment_type,
+            "brand": e.brand, "image_key": e.image_key, "score": round(score, 4)})
+            for e, score in candidates]
+
+    def _balance(self, ranked: list, figure_first: bool, order: dict[str, int]) -> list:
+        """Réserve des places aux figures si la question en demande ; sinon une seule au maximum."""
+        figures = [c for c in ranked if c[0].kind == "figure"]
+        others = [c for c in ranked if c[0].kind != "figure"]
+        if figure_first:
+            # Le reranker juge mal les étiquettes courtes d'un schéma : garder l'ordre de la fusion.
+            figures.sort(key=lambda c: order[c[0].uid])
+            quota = min(2, len(figures))
+            return figures[:quota] + others[:self.top_k - quota]
+        keep = {id(c) for c in figures[:1]}
+        return [c for c in ranked if c[0].kind != "figure" or id(c) in keep][:self.top_k]

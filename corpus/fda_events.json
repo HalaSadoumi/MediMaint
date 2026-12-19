@@ -1,0 +1,1380 @@
+[
+ {
+  "report_number": "3004972304-2017-00011",
+  "date": "2017-05-12",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": "AirSep",
+  "device_brand": "AIRSEP VISIONAIRE",
+  "manufacturer": "CAIRE INC.",
+  "problems": [
+   "Extrusion",
+   "Extrusion"
+  ],
+  "narrative": "THE COMPANY WAS INFORMED ON MAY 16, 2017 OF AN EVENT THAT OCCURRED ON (B)(6) 2017. THE PATIENT HAS FELT ILL AND HAD A BAD TASTE IN HIS MOUTH AND BELIEVES IT IS A RESULT OF USING HIS OXYGEN CONCENTRATOR. THE PROVIDER FOUND SIEVE MATERIAL ON THE HANDLE VENTS OF THE UNIT."
+ },
+ {
+  "report_number": "3004972304-2017-00009",
+  "date": "2017-04-05",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": "AirSep",
+  "device_brand": "AIRSEP FREESTYLE 5",
+  "manufacturer": "CAIRE INC.",
+  "problems": [
+   "Fire",
+   "Fire"
+  ],
+  "narrative": "THE COMPANY WAS INFORMED ON APRIL 19, 2017 OF AN ADVERSE EVENT THAT OCCURRED IN (B)(6) ON (B)(6) 2017. THE PATIENT WAS TRAVELLING IN A VEHICLE USING A FOCUS PORTABLE OXYGEN CONCENTRATOR WHEN SUDDENLY SMOKE STARTED TO FILL THE CABIN. THE CORD WAS IMMEDIATELY DISCONNECTED FROM THE LIGHTER SOCKET. THERE WERE NO INJURIES. IT IS UNKNOWN IF THERE WAS ANY DAMAGE TO THE CAR."
+ },
+ {
+  "report_number": "3004972304-2016-00019",
+  "date": "2016-04-26",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": "AirSep",
+  "device_brand": "AIRSEP NEWLIFE INTENSITY 10",
+  "manufacturer": "CAIRE INC.",
+  "problems": [
+   "Device Emits Odor",
+   "Device Emits Odor"
+  ],
+  "narrative": "THE COMPANY WAS INFORMED ON (B)(6) 2016 OF AN ADVERSE EVENT THAT OCCURRED ON (B)(6) 2016 ALLEGEDLY INVOLVING A NEWLIFE INTENSITY. PER AN EMAIL FROM A COMPANY SALES REPRESENTATIVE, A LOCAL CANCER CENTER USED THE 10L NEWLIFE INTENSITY UNIT FOR THE FIRST TIME AND IT WAS EMITTING A HARSH PLASTIC BURNING TYPE SMELL. SUPPOSEDLY THE PATIENT COMPLAINED TO THE STAFF THAT HE COULDN'T BREATHE AND THEY TOOK HIM TO THE HOSPITAL WHERE HE WAS TREATED."
+ },
+ {
+  "report_number": "3004972304-2016-00020",
+  "date": "2016-04-10",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": "AirSep",
+  "device_brand": "AIRSEP VISIONAIRE 5",
+  "manufacturer": "CAIRE INC.",
+  "problems": [
+   "Melted",
+   "Melted"
+  ],
+  "narrative": "THE COMPANY WAS NOTIFIED ON (B)(6) 2016 OF AN ADVERSE EVENT THAT OCCURRED ON (B)(6) 2016 INVOLVING A VISIONAIRE 5. ALLEGEDLY, THERE WAS AN ELECTRICAL EVENT WHICH RESULTED IN THE DEVICE TO BECOME SEVERELY MELTED."
+ },
+ {
+  "report_number": "5610862",
+  "date": "2016-03-01",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": "AirSep",
+  "device_brand": "NEWLIFE ELITE",
+  "manufacturer": "AIRSEP CORPORATION",
+  "problems": [
+   "Manufacturing, Packaging or Shipping Problem"
+  ],
+  "narrative": "AIRSEP CORPORATION MANUFACTURES THREE OXYGEN CONCENTRATORS. THE NEWLIFE ELITE AND TWO VERSIONS OF THE NEWLIFE INTENSITY. THE NEWLIFE ELITE IS A 5L CONCENTRATOR WHILE THE TWO VERSIONS OF THE NEWLIFE INTENSITY ARE 8L AND 10L. EACH OF THESE THREE UNITS LOOK VERY SIMILAR TO ONE ANOTHER AND NONE OF THEM CLEARLY SAY WHAT VOLUME OF OXYGEN THE MACHINE IS CAPABLE OF CONCENTRATING. THIS RESULTED IN A PROBLEM WHEN A PATIENT WAS SUPPOSED TO RECEIVE AN 8L CONCENTRATOR, BUT RECEIVED THE 5L CONCENTRATOR IN ERROR. THE 5L CONCENTRATOR WAS DELIVERED AS A RESULT OF THE SIMILARITY IN APPEARANCE OF THE TWO CONCENTRATORS. A SUGGESTED COURSE OF ACTION WOULD BE FOR THE MANUFACTURER TO CHANGE THE OUTER APPEARANCE OF THE CONCENTRATORS TO MAKE IT EASIER TO DIFFERENTIATE BETWEEN THEM AND TO CLEARLY LABEL THE VOLUME EACH IS CAPABLE OF CONCENTRATING."
+ },
+ {
+  "report_number": "1319044-2015-00013",
+  "date": "2015-05-15",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": "AirSep",
+  "device_brand": "AIRSEP VISIONAIRE",
+  "manufacturer": "AIRSEP CORPORATION",
+  "problems": [
+   "Fire"
+  ],
+  "narrative": "RECEIVED LETTER THAT AIRSTEP MAYBE RESPONSIBLE FOR PROPERTY DAMAGE. PATIENT USING AN AIRSEP OXYGEN CONCENTRATOR HAD A HOUSE FIRE. THE DEVICE MODEL IS UNKNOWN AT THIS TIME. AN INSPECTION OF THE FIRE SCENE IS BEING SCHEDULED."
+ },
+ {
+  "report_number": "2518422-2026-049690",
+  "date": "2026-11-12",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": null,
+  "device_brand": "SimplyGo Mini",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Thermal Decomposition of Device"
+  ],
+  "narrative": "The manufacturer was contacted in related to a SimiplyGo device with allegation of device wouldn't power on. There was no patient harm or injury reported.\\\\The device was returned to manufacturer service center for evaluation. During the operation check, the issue about the power not turning on was reproduced. The manufacturer performed internal inspection of the device and found thermal damage on components (C128, D17) on the main PCA, it was determined that the thermal damage on C128 and D17 was the cause of the reported problem. Additionally, the sieve O2 side assembly was replaced due to an internal leak, the airside manifold was replaced due to unusual noise was detected, the main PCA and ESD shield were replaced. Along with the repair, the compressor inlet filter was also replaced.\\From the logs, it was confirmed a history of alarms indicating a check of the sieve canister, so it was replaced.\\\\Inspection and cleaning of each part was carried out, a comprehensive check, adjustment, and a running test, confirmed that the device operates normally. Software version 1.2.0.0 was confirmed."
+ },
+ {
+  "report_number": "2518422-2026-049745",
+  "date": "2026-11-11",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": null,
+  "device_brand": "SimplyGo Mini",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Thermal Decomposition of Device"
+  ],
+  "narrative": "This notification was opened due to a complaint of yellow sieve alert at Level 5 on a SimplyGo machine. The device was returned to the third-party service center and during evaluation it was noted that the device arrived melted due to heat damage, including the front cover and internal components. The service center was advised to return the affected components and device to the manufacturer¿s Product Investigation Lab (PIL) for further investigation.\\\\The manufacturer's investigation is ongoing. A follow-up report will be submitted when the manufacturer's investigation is complete."
+ },
+ {
+  "report_number": "2518422-2026-049516",
+  "date": "2026-10-30",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": null,
+  "device_brand": "SimplyGo",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Thermal Decomposition of Device"
+  ],
+  "narrative": "A SimplyGo device was returned to a third-party service center with no initial alleged complaint. There was no report of serious or permanent harm or injury. There was no report of medical intervention.\\\\During the evaluation of the device at the third-party service center, the device was visually inspected and noticed the PCA was burned. Additionally, the service evaluation revealed clogged sieve beds, a cracked check valve cover, and a defective valve with flex cable. The inlet filter was also replaced as a preventive maintenance."
+ },
+ {
+  "report_number": "2518422-2026-049276",
+  "date": "2026-10-29",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": null,
+  "device_brand": "SimplyGo",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Thermal Decomposition of Device"
+  ],
+  "narrative": "A SimplyGo device was returned to a third-party service center with an initial allegation of a faulty mainboard.\\\\During evaluation, the service technician observed that the Printed Circuit Assembly (PCA) exhibited burn damage, including visible burn marks. The affected components were determined to be defective and required replacement. \\\\The device return was requested. The manufacturer's investigation is ongoing. A follow-up report will be submitted when the manufacturer's investigation is complete."
+ },
+ {
+  "report_number": "2518422-2026-049325",
+  "date": "2026-10-29",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": null,
+  "device_brand": "EverFlo",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Fire",
+   "Sparking"
+  ],
+  "narrative": "This notification was opened for review of an Everflo device with an allegation the machine sparked and a little fire at back of machine. No further information was provided. \\\\The device was instructed to have the device returned to the manufacturer for further investigation."
+ },
+ {
+  "report_number": "2518422-2026-049253",
+  "date": "2026-10-27",
+  "equipment_type": "oxygen_concentrator",
+  "brand_query": null,
+  "device_brand": "SimplyGo",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Thermal Decomposition of Device"
+  ],
+  "narrative": "A device was returned from the manufacturer¿s Product Investigation Lab (PIL) after additional testing, investigation and repair. During the evaluation of the device, device information could not be retrieved because the PCA is burnt; it was returned from PIL; it has to be replaced. Inlet Filter will be replaced due to PM. Sieves are clogged; they have to be replaced. Front Enclosure has to be replaced (damaged ribbon). Exhaust Muffler is contaminated; it has to be replaced. The device has been serviced, inspected, tested, met acceptance criteria in accordance with all of the applicable customer requirements.\\\\At this time, no further investigation can be performed. If any additional information is received, a follow up report will be filed."
+ },
+ {
+  "report_number": "1417592-2026-62854",
+  "date": "2026-10-28",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "MEDLINE INDUSTRIES, INC.",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Fitting Problem",
+   "Detachment of Device or Device Component"
+  ],
+  "narrative": "Customer reported that the (b)(6)oxygen tubing was stiff and difficult to connect securely to the pressure-line adaptor while being used to bleed oxygen into a patient¿s home CPAP machine after surgery. The customer reported that the poor connection could allow the tubing to disconnect from the adaptor and potentially cause patient desaturation. No actual disconnection, desaturation, patient injury, medical intervention, or follow-up care was reported in the available information. Multiple follow-up attempts were made to obtain additional event and patient-impact details; however, no additional information was received. The complaint sample was not returned for evaluation."
+ },
+ {
+  "report_number": "1417592-2026-62668",
+  "date": "2026-10-24",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Connection Problem"
+  ],
+  "narrative": "It was reported that ¿Extension tubing does not securely fit into simple mask connector. Staff have been using tape to secure connection as the two products do not fit snug. They indicated that this has been a known issue for approximately six months. After speaking with staff, it sounds like this has been a recurring occurrence, but no previous concerns or incident reports were submitted¿. No patient injury or delay in treatment was reported. Product identification information was provided. Follow-up attempts were made to obtain additional information, photographs, and retained samples and additional information was received from the customer."
+ },
+ {
+  "report_number": "1417592-2026-58313",
+  "date": "2026-09-15",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "Hudson RCI",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Dent in Material"
+  ],
+  "narrative": "The report states that the base of one connector was dented."
+ },
+ {
+  "report_number": "1417592-2026-10280",
+  "date": "2026-09-01",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Material Integrity Problem"
+  ],
+  "narrative": "The report states that customer called in to report that the tubing is kinking during use. The nurse advised that he will need longer tubing if we could send. HCS455010 is what he would like replaced with. One was discarded but he is using one now that he can hold."
+ },
+ {
+  "report_number": "1417592-2026-08591",
+  "date": "2026-07-13",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "Hudson RCI",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Material Too Soft/Flexible"
+  ],
+  "narrative": "The report states, \\\"As per (b)(6), customer is currently experiencing an issue with the HUD1115 tubing. These tubes are very flexible and tend to kink easily during use, which impairs their proper functioning. It is important to note that they previously used this product without encountering this issue. However, the latest tubing they received seems much more flexible and kinks easily during use. To avoid this situation, it would be preferable to have an anti-kink model or tubing that offers greater rigidity.\\\""
+ },
+ {
+  "report_number": "3004748541-2026-00141",
+  "date": "2026-06-27",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "SALTER O2 Cannula",
+  "manufacturer": "Salter Labs",
+  "problems": [
+   "Material Twisted/Bent"
+  ],
+  "narrative": "It was reported that the patient's peripheral oxygen saturation (SpO2) was found to be 80-83% on Home Bilevel Positive Airway Pressure (BiPAP) with 5L tee'd into the circuit. It was found that the oxygen (O2) tubing was kinked at end that was connected to the inline oxygen adapter, obstructing oxygen flow to the circuit. The tubing was \\\"corrected\\\" and the inline O2 adapter was repositioned to the patient end of the circuit. O2 flow had to be increased to 15L for the patient to recover to their set peripheral oxygen saturation (SPO2) goal of 88-92%. \\There was no report of serious harm or injury as a result of this reported event."
+ },
+ {
+  "report_number": "3007417753-2026-000000",
+  "date": "2026-06-18",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "MODUTEC",
+  "manufacturer": "",
+  "problems": [
+   "Detachment of Device or Device Component"
+  ],
+  "narrative": "On October 30, 2026, Maquet Suzhou became aware of an incident involving a MODUTEC POWER device in which the beam end cover became loose and fell off. There was no injury reported."
+ },
+ {
+  "report_number": "3004748541-2026-00130",
+  "date": "2026-06-11",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "SALTER O2 CANNULA",
+  "manufacturer": "SALTER LABS",
+  "problems": [
+   "Connection Problem"
+  ],
+  "narrative": "SUNMED HOLDINGS LLC. RECEIVED A SINGLE REPORT THAT REFERENCED THREE DIFFERENT INCIDENCES, WHICH WERE ASSOCIATED WITH SEPARATE UNITS, INVOLVING THREE DIFFERENT PATIENTS. THIS IS THE SECOND OF THREE REPORTS.\\\\REFER TO 3004748541-2026-00129 FOR THE FIRST REPORT.\\REFER TO 3004748541-2026-00131 FOR THE THIRD REPORT.\\\\\\IT WAS REPORTED THAT THERE IS A DIFFERENCE IN THE RIGIDITY OF THE STANDARD CONNECTOR END AND THE NEW END POPPED OFF EASILY FROM THE OXYGEN BLEED IN ADAPTOR, FOR THE CONTINUOUS POSITIVE AIRWAY PRESSURE (CPAP) MACHINES, WHICH RESULTED IN THE OXYGEN LEVELS DROPPING. \\\\NO ADDITIONAL INFORMATION PROVIDED CONCERNING PATIENT OUTCOME; THERE WAS NO REPORT OF A DELAY IN THERAPY, HARM OR INJURY AS A RESULT OF THIS REPORTED EVENT."
+ },
+ {
+  "report_number": "3004748541-2026-00128",
+  "date": "2026-06-02",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "SALTER O2 CANNULA",
+  "manufacturer": "SALTER LABS",
+  "problems": [
+   "Loose or Intermittent Connection"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE PATIENT WITH END STAGE CHRONIC OBSTRUCTIVE PULMONARY DISEASE (COPD) WAS NOTED TO BE QUITE SHORT OF BREATH /HAD DIFFICULTY BREATHING, WHICH WAS NOTED TO NOT BE NEW FOR HIM; HOWEVER, HE WAS HAVING A HARD TIME RECOVERING EVEN USING BREATHING TECHNIQUES AND RECOVERY POSITIONS. WHEN THE PERIPHERAL OXYGEN SATURATION (SPO2) WAS CHECKED IT WAS FOUND TO BE AT 75%. THE PATIENT HAD NASAL PRONGS IN, \\\"[THE]\\\" WALL OXYGEN (O2) SET AT 1.5 LPM; HOWEVER, WHEN THE HEALTHCARE PROVIDER( HCP) WENT TO TITRATE THE O2 THEY NOTED THAT THE TUBING WAS NOT ATTACHED TO THE WALL OXYGEN AND THAT THE PATIENT WAS ACTUALLY ON ROOM AIR. THE PATIENT'S CONNECTION WAS FOUND TANGLED UNDER THE BED, IT WAS REATTACHED, WHEN THE HCP TITRATED THE PATIENT'S O2 TO 2.5 LPM THE PATIENT RECOVERED TO SPO2 BETWEEN 88-92%. \\\"[UNSPECIFIED]\\\" INJURY WAS REPORTED/MINIMAL HARM WAS NOTED.\\ADDITIONAL INFORMATION RECEIVED 23JUN2026 REPORTED, THE PATIENT, WITH A HISTORY OF END-STAGE COPD, REMAINED ON THE UNIT BUT NO ADVERSE EFFECTS FROM THE INCIDENT HAVE IMPACTED HIM."
+ },
+ {
+  "report_number": "1417592-2026-01974",
+  "date": "2026-05-04",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "MEDLINE",
+  "manufacturer": "MEDLINE INDUSTRIES, LP",
+  "problems": [
+   "Infusion or Flow Problem"
+  ],
+  "narrative": "IT WAS REPORTED THAT WHEN THE CANNULA IS PLUGGED IN, THE AIR COULD NOT GO IN OR OUT, AND THE ALARM WENT OFF TO SAY THAT IT WAS NOT WORKING."
+ },
+ {
+  "report_number": "3004748541-2026-00097",
+  "date": "2026-04-30",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "SALTER O2 Cannula",
+  "manufacturer": "Salter Labs",
+  "problems": [
+   "Loose or Intermittent Connection",
+   "Material Twisted/Bent"
+  ],
+  "narrative": "IT WAS REPORTED, IT DISCONNECTED EASILY WHEN BENT/ THE CONNECTOR ALSO FAILED TO ATTACH SECURELY. NO INFORMATION PROVIDED CONCERNING THE EFFECT TO THE PATIENT. THERE WAS NO REPORT OF A DELAY IN THERAPY, HARM OR INJURY AS A RESULT OF THIS REPORTED EVENT."
+ },
+ {
+  "report_number": "3004748541-2026-00096",
+  "date": "2026-04-30",
+  "equipment_type": "oxygen_cylinder",
+  "brand_query": null,
+  "device_brand": "SALTER O2 Cannula",
+  "manufacturer": "Salter Labs",
+  "problems": [
+   "Loose or Intermittent Connection",
+   "Material Twisted/Bent"
+  ],
+  "narrative": "IT WAS REPORTED, IT DISCONNECTED EASILY WHEN BENT/ THE CONNECTOR ALSO FAILED TO ATTACH SECURELY. NO INFORMATION PROVIDED CONCERNING THE EFFECT TO THE PATIENT. THERE WAS NO REPORT OF A DELAY IN THERAPY, HARM OR INJURY AS A RESULT OF THIS REPORTED EVENT."
+ },
+ {
+  "report_number": "23554116",
+  "date": "2025-08-30",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "",
+  "manufacturer": "",
+  "problems": [
+   "Misassembled"
+  ],
+  "narrative": "PATIENT HAD PRESENTED TO THE EMERGENCY DEPARTMENT. PATIENT WAS PLACED ON 6 L/MIN O2 [OXYGEN] VIA NASAL CANNULA. DURING THE VISIT, PATIENT WAS TAKEN TO IMAGING AND THEN RETURNED TO THE EMERGENCY DEPARTMENT. PATIENT HAD ALSO BEEN OUT OF BED TO USE THE BATHROOM. THE BEDSIDE MONITOR ALARMED FOR LOW SPO2. AN ED TECH RESPONDED TO THE ALARM AND FOUND THE PATIENT WITH A SPO2 OF 66%. THE PATIENT WAS SITTING UP IN BED, AWAKE, ALERT, AND ORIENTED. PATIENT WAS EATING FOOD AT THE TIME AND HAD SHE BECOME MORE SHORT OF BREATH. ED TECH FOUND THAT THE PATIENT TO BE ON 6 L/MIN MEDICAL AIR VIA NASAL CANNULA, INSTEAD OF O2. THE TUBING OF THE NASAL CANNULA WAS CONNECTED TO THE MEDICAL AIR FLOW METER, AND NOT THE OXYGEN FLOW METER. PATIENT WAS PLACED BACK ON O2 AND SPO2 GRADUALLY INCREASED."
+ },
+ {
+  "report_number": "1419185-2024-00004",
+  "date": "2024-10-28",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "OHIO MEDICAL",
+  "manufacturer": "OHIO MEDICAL LLC",
+  "problems": [
+   "Break",
+   "Break"
+  ],
+  "narrative": "ON (B)(6) 2024, OHIO MEDICAL RECEIVED A MANDATORY AND VOLUNTARY REPORT (B)(4) FROM THE FOOD AND DRUG ADMINISTRATION (FDA). ACCORDING TO THE REPORT, THE EVENT OCCURRED ON (B)(6) 2024, IN (B)(6) LOCATED IN (B)(6), CA, REGARDING AN OHIO MEDICAL INTEGRATED FLOWMETER (SERIAL #(B)(6)). IN THE REPORT IT STATES THE FOLLOWING, \"THE PATIENT WAS GOING TO BE PLACED ON A NON-REBREATHER MASK, AND IT WOULD APPEAR THAT THE OXYGEN FLOWMETER WAS MOVED FROM ONE O2 OUTLET TO ANOTHER. UPON MOVING THE O2 FLOWMETER TO ANOTHER O2 OUTLET, A PIECE OF THE GAS OUTLET TO THE MANIFOLD (TOP OF THE FLOWMETER) BROKE OFF, FLYING ACROSS THE ROOM AND ALMOST INJURING SOMEONE.\" THIS EVENT RAISES CONCERNS REGARDING THE DURABILITY, SAFETY, AND POTENTIAL DESIGN ISSUES WITH THE FLOWMETER'S ASSEMBLY, AS WELL AS THE POTENTIAL FOR SIMILAR INCIDENTS TO OCCUR IN OTHER MEDICAL FACILITIES USING THE SAME EQUIPMENT."
+ },
+ {
+  "report_number": "1526809-2023-00001",
+  "date": "2023-02-02",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "MEDICAL GAS FLOWMETER REGULATOR",
+  "manufacturer": "WESTERN/SCOTT FETZER CO.",
+  "problems": [
+   "Material Rupture",
+   "Use of Device Problem"
+  ],
+  "narrative": "AN ADULTERATED MEDICAL GAS FLOWMETER RUPTURED DURING A NONMEDICAL APPLICATION OF THE DEVICE USED OUTSIDE THE SPECIFIED TEMPERATURE RANGE."
+ },
+ {
+  "report_number": "1419185-2021-00005",
+  "date": "2021-03-30",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "OHIO MEDICAL",
+  "manufacturer": "",
+  "problems": [
+   "Gas Output Problem",
+   "Gas Output Problem"
+  ],
+  "narrative": "MEDWATCH 3500A REPORT (B)(4) WAS RECEIVED VIA USPS ON APRIL 27, 2021. THIS MEDWATCH REPORT STATED THAT THIS DEVICE WAS DISCOVERED AFTER A DIFFERENT FAILURE (SEE USER REPORT (B)(4) AND MFG RESPONSE 1419185-2021-00004). THE HOSPITAL STOCK WAS REVIEWED AND IT WAS STATED THAT A SECOND DEVICE HAD NO FLOW DESPITE FLOWMETER READING AT 2.5 LITERS PER MINUTE (LPM)."
+ },
+ {
+  "report_number": "1419185-2021-00004",
+  "date": "2021-03-29",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "OHIO MEDICAL",
+  "manufacturer": "",
+  "problems": [
+   "Gas Output Problem",
+   "Gas Output Problem"
+  ],
+  "narrative": "COMPLAINT (B)(4) WAS RECEIVED DIRECTLY FROM USER FACILITY ON APRIL 8, 2021 ALLEGING A DEVICE MALFUNCTION WITH AN OHIO MEDICAL FLOWMETER. ORIGINAL COMPLAINT STATED: PATIENT WAS ON BI-PAP WITH BLEED IN 02 SEVERE COPD WITH DESAT'S INTO THE 70'S NEEDING INTERVENTIONS TO SWITCH 02 SOURCES TO STABILIZE PATIENT. THE MINOR SHORT TERM DESATURATION CAUSED DELAY IN TREATMENT UNTIL OXYGEN SOURCE WAS CHANGED. DEATH, ILLNESS OR SERIOUS INJURY DID NOT OCCUR. MEDWATCH 3500A REPORT (B)(4) FOR SAME ALLEGED MALFUNCTION WAS THEN RECEIVED VIA (B)(6) ON APRIL 27, 2021. THE MEDWATCH REPORT ADDED THAT THE FLOW WAS NOT READING ACCURATELY, AS THE FLOWMETER WAS READING AS 15 LITERS PER MINUTE (LPM) BUT THERE WAS NO OXYGEN BEING DELIVERED."
+ },
+ {
+  "report_number": "1419185-2021-00003",
+  "date": "2021-02-02",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "AMVEX",
+  "manufacturer": "",
+  "problems": [
+   "Improper or Incorrect Procedure or Method",
+   "Free or Unrestricted Flow",
+   "Misassembly by Users",
+   "Improper or Incorrect Procedure or Method",
+   "Free or Unrestricted Flow",
+   "Misassembly by Users"
+  ],
+  "narrative": "ON MARCH 16, 2021, OHIO MEDICAL RECEIVED MEDWATCH REPORT MW5099385 VIA (B)(6). INTERNAL COMPLAINT FILES WERE REVIEWED, AND IT WAS DETERMINED THAT THE USER FACILITY DID NOT REPORT DIRECTLY TO OHIO MEDICAL. THE MEDWATCH REPORT INDICATED THAT A FLOWMETER BURST UNDER PRESSURE DUE TO INCORRECT SETUP. ON MARCH 18, 2021, OHIO MEDICAL CONTACTED THE INITIAL REPORTER, (B)(6), VIA TELEPHONE FOR FURTHER INFORMATION. (B)(6) WAS NOT AVAILABLE, SO THE INVESTIGATION TEAM LEFT A VOICEMAIL NOTIFYING THE INITIAL REPORTER OF THE REASON FOR THE CALL. ON MARCH 23, 2021, A SECOND ATTEMPT WAS MADE TO CONTACT (B)(6) THROUGH EMAIL. THE INVESTIGATION TEAM REQUESTED ADDITIONAL INFORMATION RELATED TO THE REPORTED EVENT. ON MARCH 24, 2021, A RESPONSE WAS RECEIVED. (B)(6) INDICATED THE EVENT WAS NOT DUE TO A MANUFACTURING DEFECT. THE INITIAL REPORTER CONFIRMED THE EVENT WAS ATTRIBUTABLE TO AN INCORRECT SYSTEM SETUP. THE STAFF CONNECTED THE CO2 TANK TO THE FLOWMETER WITHOUT A REGULATOR. THE EXCESSIVE PRESSURE CAUSED THE FLOWMETER TO BURST WHEN THE TANK VALVE WAS OPENED. THERE WERE NO ASSOCIATED INJURIES RELATING TO THIS COMPLAINT."
+ },
+ {
+  "report_number": "8989991",
+  "date": "2019-07-31",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "AMVEX",
+  "manufacturer": "OHIO MEDICAL LLC",
+  "problems": [
+   "Crack",
+   "Peeled/Delaminated"
+  ],
+  "narrative": "THE CLEAR HOOD, PART# 7700-0010-500, ON AMVEX (OHIO MEDICAL) MEDICAL AIR FLOWMETERS ARE SHOWING SIGNS OF PLASTIC DELAMINATION AND CRACKS. THESE FLOWMETERS ARE WITHIN 1 AND 3 YEARS OLD. THIS REPORT ONLY COVERS A PARTIAL LIST OF DEFECTIVE FLOWMETERS (QTY 30) AS WE ARE CONTINUING TO REPLACE THIS CLEAR PLASTIC HOOD ACROSS OUR FACILITY. HERE IS THE LIST OF MEDICAL AIR FLOWMETER: (B)(4). MANUFACTURER RESPONSE FOR MEDICAL AIR FLOWMETER (QTY 42), AMVEX (PER SITE REPORTER). OHIO MEDICAL HAS BEEN CONTACTED. WE ARE WAITING FOR FURTHER CORRECTIVE ACTION FROM THEM."
+ },
+ {
+  "report_number": "8990989",
+  "date": "2019-07-31",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "AMVEX",
+  "manufacturer": "OHIO MEDICAL",
+  "problems": [
+   "Crack",
+   "Peeled/Delaminated"
+  ],
+  "narrative": "THE CLEAR HOOD, PART# 7700-0010-500, ON AMVEX (OHIO MEDICAL) MEDICAL AIR FLOWMETERS ARE SHOWING SIGNS OF PLASTIC DELAMINATION AND CRACKS. THESE FLOWMETERS ARE WITHIN 1 AND 3 YEARS OLD. THIS REPORT ONLY COVERS A PARTIAL LIST OF DEFECTIVE FLOWMETERS (QTY 30) AS WE ARE CONTINUING TO REPLACE THIS CLEAR PLASTIC HOOD ACROSS OUR FACILITY. HERE IS THE LIST OF MEDICAL AIR FLOWMETER: (B)(4). MANUFACTURER RESPONSE FOR MEDICAL AIR FLOWMETER (QTY 30), AMVEX (PER SITE REPORTER). OHIO MEDICAL HAS BEEN CONTACTED. WE ARE WAITING FOR FURTHER CORRECTIVE ACTION FROM THEM. EMAIL FROM MANUFACTURER: I WILL START TO SET UP A RETURN FOR THE HOODS TO BE SENT BACK. DO YOU HAPPEN TO KNOW WHAT TYPE OF CLEANER IS BEING USED ON THE FLOWMETERS AND REGULATORS IN BETWEEN PATIENTS WHEN THEY WIPE THEM DOWN? I KNOW THEY WILL WANT TO HAVE THAT INCLUDED IN THE REPORT."
+ },
+ {
+  "report_number": "8990994",
+  "date": "2019-07-31",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "AMVEX",
+  "manufacturer": "OHIO MEDICAL",
+  "problems": [
+   "Crack",
+   "Peeled/Delaminated"
+  ],
+  "narrative": "THE CLEAR HOOD, PART# 7700-0010-500, ON AMVEX (OHIO MEDICAL) OXYGEN FLOWMETERS ARE SHOWING SIGNS OF PLASTIC DELAMINATION AND CRACKS. THESE FLOWMETERS ARE WITHIN 1 AND 3 YEARS OLD. THIS REPORT ONLY COVERS A PARTIAL LIST OF DEFECTIVE FLOWMETERS (QTY 62) AS WE ARE CONTINUING TO REPLACE THIS CLEAR PLASTIC HOOD ACROSS OUR FACILITY. HERE IS THE LIST OF OXYGEN. FLOWMETERS (B)(4). MANUFACTURER RESPONSE FOR OXYGEN FLOWMETER (QTY 62), AMVEX (PER SITE REPORTER). OHIO MEDICAL HAS BEEN CONTACTED. WE ARE WAITING FOR FURTHER CORRECTIVE ACTION FROM THEM. EMAIL FROM MANUFACTURER: I WILL START TO SET UP A RETURN FOR THE HOODS TO BE SENT BACK. DO YOU HAPPEN TO KNOW WHAT TYPE OF CLEANER IS BEING USED ON THE FLOWMETERS AND REGULATORS IN BETWEEN PATIENTS WHEN THEY WIPE THEM DOWN? I KNOW THEY WILL WANT TO HAVE THAT INCLUDED IN THE REPORT."
+ },
+ {
+  "report_number": "9123088",
+  "date": "2019-07-31",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "AMVEX",
+  "manufacturer": "OHIO MEDICAL",
+  "problems": [
+   "Crack",
+   "Peeled/Delaminated",
+   "Defective Component"
+  ],
+  "narrative": "THE CLEAR HOOD, PART# 7700-0010-500, ON AMVEX (OHIO MEDICAL) OXYGEN FLOWMETERS ARE SHOWING SIGNS OF PLASTIC DELAMINATION AND CRACKS. THESE FLOWMETERS ARE WITHIN 1 AND 3 YEARS OLD. THIS REPORT ONLY COVERS A PARTIAL LIST OF DEFECTIVE FLOWMETERS (QTY 62) AS WE ARE CONTINUING TO REPLACE THIS CLEAR PLASTIC HOOD ACROSS OUR FACILITY. HERE IS THE LIST OF OXYGEN FLOWMETERS: (B)(4)."
+ },
+ {
+  "report_number": "MW5086581",
+  "date": "2019-04-29",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "O2 FLOW METER",
+  "manufacturer": "PRECISION MEDICAL, INC.",
+  "problems": [
+   "Appropriate Device Problem Term/Code Not Available"
+  ],
+  "narrative": "WHILE BAGGING A PT, THE RT CAME IN AND STATED THAT EARLIER SHE HAD TROUBLE WITH THE FLOW METER THAT THE BAG WAS ON DURING AN EPI. I QUICKLY CHANGED IT TO THE OTHER 15 LITER FLOW METER IN THE ROOM AND RESUMED BAGGING."
+ },
+ {
+  "report_number": "9617620-2017-00001",
+  "date": "2017-07-22",
+  "equipment_type": "flow_splitter",
+  "brand_query": null,
+  "device_brand": "AMVEX",
+  "manufacturer": "OHIO MEDICAL LLC",
+  "problems": [
+   "Air Leak",
+   "Material Separation",
+   "Device Inoperable"
+  ],
+  "narrative": "THIS IS A FOLLOW UP (ADDITIONAL INFORMATION) SUBMISSION TO REPORT 9617620-2017-00001 SUBMITTED ON 8/17/2017."
+ },
+ {
+  "report_number": "2518422-2026-049880",
+  "date": "2026-11-19",
+  "equipment_type": "bcpap",
+  "brand_query": null,
+  "device_brand": "DreamStation Auto CPAP",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Thermal Decomposition of Device"
+  ],
+  "narrative": "The manufacturer received an information related to a DreamStation Auto CPAP device with initial alleged complaint that the device plug area is not suitable for use. The patient reports running the unit and going to sleep as usual, followed by therapy cutting out during the night, when inspected the plug area appears burnt.\\\\The device is not yet returned to manufacturer for evaluation."
+ },
+ {
+  "report_number": "2518422-2026-049699",
+  "date": "2026-11-18",
+  "equipment_type": "bcpap",
+  "brand_query": null,
+  "device_brand": "DS2Adv Auto CPAP",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Thermal Decomposition of Device"
+  ],
+  "narrative": "This notification was opened for review due to an allegation of faulty device. The device was returned to a third-party service center identified a PCA Issue. Additionally, the evaluation of the device data identified unrelated error codes. These error codes are consistent with normal device operation and expected use conditions and are not considered reportable under medical device reporting requirements. No evidence was identified to suggest that these error codes contributed to or caused the reported event. The device has been scrapped.\\\\At this time, no further investigation can be performed. If any additional information is received, a follow up report will be filed."
+ },
+ {
+  "report_number": "2518422-2026-049719",
+  "date": "2026-11-18",
+  "equipment_type": "bcpap",
+  "brand_query": null,
+  "device_brand": "REMstar Pro C-Flex+",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Degraded"
+  ],
+  "narrative": "A device was returned to a third-party service center in reference to the voluntary Field Safety Notice / recall notification related to the sound abatement foam in certain CPAP, BiPAP, and mechanical ventilator devices. The device was not in patient use.\\\\During the evaluation of the device, the third-party service center visually inspected the device and found evidence of foam degradation and dust contamination.\\\\Additionally, the evaluation of the device data identified unrelated error codes. These error codes are consistent with normal device operation and expected use conditions and are not considered reportable under medical device reporting requirements. No evidence was identified to suggest that these error codes contributed to or caused the reported event. The device has been scrapped.\\\\At this time, no further investigation can be performed."
+ },
+ {
+  "report_number": "2518422-2026-049766",
+  "date": "2026-11-18",
+  "equipment_type": "bcpap",
+  "brand_query": null,
+  "device_brand": "REMstar Pro C-Flex+",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Degraded"
+  ],
+  "narrative": "A device was returned to a third-party service center in reference to the voluntary Field Safety Notice / recall notification related to the sound abatement foam in certain CPAP, BiPAP, and mechanical ventilator devices. The device was not in patient use.\\\\During the evaluation of the device, the third-party service center visually inspected the device and found evidence of foam degradation.\\\\Additionally, the evaluation of the device data identified unrelated error codes. These error codes are consistent with normal device operation and expected use conditions and are not considered reportable under medical device reporting requirements. No evidence was identified to suggest that these error codes contributed to or caused the reported event.\\\\The device has been scrapped.\\\\At this time, no further investigation can be performed. If any additional information is received, a follow up report will be filed."
+ },
+ {
+  "report_number": "2518422-2026-049772",
+  "date": "2026-11-18",
+  "equipment_type": "bcpap",
+  "brand_query": null,
+  "device_brand": "REMstar Auto A-Flex",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Degraded"
+  ],
+  "narrative": "A device was returned to a third-party service center in reference to the voluntary Field Safety Notice / recall notification related to the sound abatement foam in certain CPAP, BiPAP, and mechanical ventilator devices. The device was not in patient use.\\\\During the evaluation of the device, the third-party service center visually inspected the device and found evidence of foam degradation and dust contamination. Additionally, the evaluation of the device data identified unrelated error codes. These error codes are consistent with normal device operation and expected use conditions and are not considered reportable under medical device reporting requirements. No evidence was identified to suggest that these error codes contributed to or caused the reported event.\\\\The device has been scrapped. At this time, no further investigation can be performed."
+ },
+ {
+  "report_number": "2518422-2026-049788",
+  "date": "2026-11-18",
+  "equipment_type": "bcpap",
+  "brand_query": null,
+  "device_brand": "REMstar System One 60 Series",
+  "manufacturer": "Respironics, Inc.",
+  "problems": [
+   "Degraded"
+  ],
+  "narrative": "A REMstar Auto A-Flex device was returned to a third-party service center with no initial alleged complaint. There was no report of serious or permanent harm or injury. There was no report of medical intervention.\\\\During the evaluation of the device at the third-party service center, the device was visually inspected, and no foam particles were observed in the airpath; however, blower foam degradation was identified. Additionally, the service technician noted dust contamination.\\\\Evaluation of the device data identified unrelated error codes. These error codes are consistent with normal device operation and expected use conditions and are not considered reportable under medical device reporting requirements. No evidence was identified to suggest that these error codes contributed to or caused a device malfunction. The device was scrapped by the service center after the evaluation was completed."
+ },
+ {
+  "report_number": "1417592-2026-62024",
+  "date": "2026-10-15",
+  "equipment_type": "suction_pump",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Suction Failure"
+  ],
+  "narrative": "It was reported by the customer that the Aspirator HCS7001 no longer suctions while turned on. Product identification information was provided. Follow-up\\attempts were made to obtain additional information, photographs, and retained sample. A sample was received for further evaluation on 10/21/2026."
+ },
+ {
+  "report_number": "1417592-2026-61962",
+  "date": "2026-10-12",
+  "equipment_type": "suction_pump",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Decrease in Suction"
+  ],
+  "narrative": "It was reported that the motor seized.¿No permanent patient harm was reported. No patient injury or delay in treatment was reported. Product identification information was provided. Follow-up attempts were made to obtain additional information and a sample was received."
+ },
+ {
+  "report_number": "1417592-2026-61353",
+  "date": "2026-09-23",
+  "equipment_type": "suction_pump",
+  "brand_query": null,
+  "device_brand": "MEDLINE",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Material Integrity Problem"
+  ],
+  "narrative": "It was reported that \\\"THE PART WHERE THE HOSE IS CONNECTED TO THE UNIT IS DAMAGED. THE DAMAGE HAS HAPPENDED OVER TIME.\\\""
+ },
+ {
+  "report_number": "1417592-2026-59298",
+  "date": "2026-09-18",
+  "equipment_type": "suction_pump",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Pressure Problem"
+  ],
+  "narrative": "The report states, \"Per customer call, previously called to report that aspirator replacement unit was having issues as well. Customer states that when the suction tubing is connected to a port there is no pressure. Customer states that this has been an ongoing issue and would like a resolution ASAP.\""
+ },
+ {
+  "report_number": "9610483-2026-00002",
+  "date": "2026-08-20",
+  "equipment_type": "suction_pump",
+  "brand_query": null,
+  "device_brand": "Laerdal Suction Unit (LSU)",
+  "manufacturer": "Laerdal Medical AS",
+  "problems": [
+   "Fire"
+  ],
+  "narrative": "A UK-based customer reported that there was a fire in their storage/charge room and a Laerdal Suction Unit (LSU) had caught fire while on charge. The fire was put out and the device put in water to eliminate the threat of re-ignition. Other devices/equipment were also damaged.No patients or users were harmed. The origin of the fire is currently unknown. Details of the device such as serial number are also currently unknown."
+ },
+ {
+  "report_number": "1417592-2026-09212",
+  "date": "2026-08-06",
+  "equipment_type": "suction_pump",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Electrical /Electronic Property Problem"
+  ],
+  "narrative": "The report states, \"Customer reported that the unit does not power on.\""
+ },
+ {
+  "report_number": "9610816-2026-102531",
+  "date": "2026-11-19",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "EarlyVue VS30",
+  "manufacturer": "Philips Medizin Systeme Böblingen GmbH",
+  "problems": [
+   "High Readings"
+  ],
+  "narrative": "Philips received a complaint on an EarlyVue VS30 indicating that for non-invasive blood pressure (NIBP), the voltage readings are always too high. The NIBP was calibrated and equipment continues to show systolic and diastolic measurement higher than normal. A Philips Remote Service Engineer (RSE) spoke to the customer biomedical engineer (biomed) and confirmed the reported issue. The RSE suggested that the issue may be caused by a faulty NIBP module; a Philips Field Service Engineer (FSE) has been scheduled to go onsite for further investigation. The device was in not in clinical use at the time the issue was discovered. There was no adverse event or patient harm reported."
+ },
+ {
+  "report_number": "9610849-2026-00223",
+  "date": "2026-11-18",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "Nellcor",
+  "manufacturer": "Covidien",
+  "problems": [
+   "Image Display Error/Artifact",
+   "Incorrect Measurement",
+   "Failure to Analyze Signal"
+  ],
+  "narrative": "It was reported that during use, the device had no reading and displayed error10. There was no patient injury."
+ },
+ {
+  "report_number": "9610816-2026-102420",
+  "date": "2026-11-02",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "SpO2 Sensor",
+  "manufacturer": "Philips Medizin Systeme Böblingen GmbH",
+  "problems": [
+   "Low Readings"
+  ],
+  "narrative": "It was reported that the SpO2 reading is abnormally low. The device was in use on a patient at the time of the event. There was no adverse event reported."
+ },
+ {
+  "report_number": "3011353843-2026-00224",
+  "date": "2026-11-01",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "Rad-G",
+  "manufacturer": "Masimo - 52 Discovery",
+  "problems": [
+   "Defective Alarm",
+   "Sensing Intermittently"
+  ],
+  "narrative": "The customer reported that \\\"The device loses the patient's signal after some time (a few to ten-odd minutes).\\\" There was no patient impact or consequence reported."
+ },
+ {
+  "report_number": "9610816-2026-102540",
+  "date": "2026-10-29",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "EarlyVue VS30",
+  "manufacturer": "Philips Medizin Systeme Böblingen GmbH",
+  "problems": [
+   "High Readings"
+  ],
+  "narrative": "It was reported that the blood pressure is either reading really high diastolic or not working at all. It is unknown if the device was in use at time of event, and there was no adverse event reported."
+ },
+ {
+  "report_number": "9610816-2026-102486",
+  "date": "2026-10-27",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "EarlyVue VS30",
+  "manufacturer": "Philips Medizin Systeme Böblingen GmbH",
+  "problems": [
+   "Incorrect Measurement"
+  ],
+  "narrative": "Philips received a complaint on the EarlyVue VS30 Vitals monitor indicating the blood pressure reading is out of range. The device was not in use at the time of the event. No adverse event occurred."
+ },
+ {
+  "report_number": "9610849-2026-00211",
+  "date": "2026-10-22",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "Nellcor",
+  "manufacturer": "NELLCOR PURITAN BENNETT MEXICO SA",
+  "problems": [
+   "Incorrect Measurement",
+   "Failure to Analyze Signal",
+   "Manufacturing, Packaging or Shipping Problem"
+  ],
+  "narrative": "It was reported that prior to use the sensor displayed abnormal reading. There was no patient involvement."
+ },
+ {
+  "report_number": "9610816-2026-102437",
+  "date": "2026-10-22",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "EarlyVue VS30",
+  "manufacturer": "Philips Medizin Systeme Böblingen GmbH",
+  "problems": [
+   "High Readings"
+  ],
+  "narrative": "The customer reported that the Numbers on the BP are high. it is unknown if the device was in clinical use at time of event, no adverse event was reported."
+ },
+ {
+  "report_number": "9610816-2026-102303",
+  "date": "2026-10-21",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "EarlyVue VS30",
+  "manufacturer": "Philips Medizin Systeme Böblingen GmbH",
+  "problems": [
+   "Incorrect Measurement"
+  ],
+  "narrative": "Philips received a complaint on an EarlyVue VS30 indicating that there is a discrepancy in the non-invasive blood pressure (NIBP) measurement for a patient; however, the customer noted that the simulator displays correct values. The device was in use on a patient at time of event, there was no adverse event reported."
+ },
+ {
+  "report_number": "1417592-2026-62516",
+  "date": "2026-10-21",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Material Separation"
+  ],
+  "narrative": "It was reported that the adhesive is not sticky and it is coming off the patient.¿ No patient injury or delay in treatment was reported. Product identification information was provided. Follow-up attempts were made to obtain additional information via email and a response was received with the completed questionnaire. The physical sample was not returned however."
+ },
+ {
+  "report_number": "1417592-2026-62534",
+  "date": "2026-10-21",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Material Separation"
+  ],
+  "narrative": "It was reported that the adhesive is not sticky and it is coming off the patient.¿ Product identification information was provided. Follow-up attempts were made via email and a response was received with a completed questionnaire and a physical sample was received."
+ },
+ {
+  "report_number": "3011353843-2026-00193",
+  "date": "2026-10-20",
+  "equipment_type": "pulse_oximeter",
+  "brand_query": null,
+  "device_brand": "Radical-7",
+  "manufacturer": "Masimo - 15750 Alton Pkwy",
+  "problems": [
+   "Thermal Decomposition of Device",
+   "Smoking",
+   "Battery Problem"
+  ],
+  "narrative": "The customer reported that the machine is smoking. Battery fluid noted. The issue occurred while on battery. The device was not connected to the charging place, it was on the deck when one of the nurses detected smoke and leaking brown liquid from the battery cavity. I just got it fast out from department and opened battery cover to take the battery out. It was hot and leaking brown liquid. There was no patient impact or consequence reported."
+ },
+ {
+  "report_number": "1417592-2026-62792",
+  "date": "2026-10-28",
+  "equipment_type": "temperature_monitor",
+  "brand_query": null,
+  "device_brand": "MEDLINE",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Failure to Power Up"
+  ],
+  "narrative": "Customer reported that the MDSTH1002 talking ear/forehead thermometer never worked and would not turn on despite following the operating instructions and replacing the battery. The thermometer had been purchased in April 2026. Follow-up was conducted by telephone, and the customer completed the questionnaire verbally. No medical or surgical intervention, treatment, follow-up care, or death was reported. Patient injury and delay-in-treatment information were not provided on the completed questionnaire. The lot number and serial number were unavailable. A replacement was issued, but the complaint sample was not returned for evaluation."
+ },
+ {
+  "report_number": "1417592-2026-62863",
+  "date": "2026-10-27",
+  "equipment_type": "temperature_monitor",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Device Provides Unintelligible Message"
+  ],
+  "narrative": "It was reported that the device is producing an error message.¿No patient injury or delay in treatment was reported. Product identification information was provided. Follow-up attempts were made to obtain additional information, photographs, and retained samples; however, no additional information was received."
+ },
+ {
+  "report_number": "1417592-2026-62817",
+  "date": "2026-10-26",
+  "equipment_type": "temperature_monitor",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Low Readings"
+  ],
+  "narrative": "It was reported that the device is producing falsely low readings.¿No patient injury or delay in treatment was reported. Product identification information was provided. Follow-up attempts were made to obtain additional information, photographs, and retained samples; however, no additional information was received."
+ },
+ {
+  "report_number": "51450378",
+  "date": "2026-10-21",
+  "equipment_type": "temperature_monitor",
+  "brand_query": null,
+  "device_brand": "DeRoyal",
+  "manufacturer": "DEROYAL INDUSTRIES, INC.",
+  "problems": [
+   "Break"
+  ],
+  "narrative": "The patient was taken to the OR where the anesthesiologist placed oral temperature probe. When the anesthesiologist attempted to hook up the probe to the monitor, probe fell out of patient's mouth and noted it had broken in half. The anesthesiologist looked in the patient's mouth but did not see remnant. The patient tolerated the procedure and was sent to the PACU \\\"[post anesthesia recovery unit]\\\". The patient recovered and was discharged as planned. \\\\Later that day, the patient coughed up the remnant after discharge from the hospital."
+ },
+ {
+  "report_number": "1417592-2026-62488",
+  "date": "2026-10-20",
+  "equipment_type": "temperature_monitor",
+  "brand_query": null,
+  "device_brand": "Medline",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Unable to Obtain Readings"
+  ],
+  "narrative": "It was reported that the device does not produce a reading.¿No patient injury or delay in treatment was reported. Product identification information was provided. Follow-up attempts were made to obtain additional information, photographs, and retained samples; however, customer refused to provide more details."
+ },
+ {
+  "report_number": "1417592-2026-61788",
+  "date": "2026-10-09",
+  "equipment_type": "temperature_monitor",
+  "brand_query": null,
+  "device_brand": "MEDLINE",
+  "manufacturer": "Medline Industries, LP",
+  "problems": [
+   "Failure to Sense"
+  ],
+  "narrative": "Customer reported that the MDSTH1002 talking ear/forehead thermometer was not providing any temperature readings. Follow-up was conducted by email, and the customer subsequently returned the completed questionnaire. A replacement was issued, and the complaint sample was returned for evaluation. No patient injury, medical intervention, or follow-up care was reported in the available information."
+ },
+ {
+  "report_number": "2510954-2024-00041",
+  "date": "2024-09-03",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JAUNDICE JM105",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "THE CUSTOMER REPORTED A JAUNDICE METER 105 THAT HAD A LOW READING WHEN COMPARED TO BLOOD BILIARY. THE JM105 READ 280 WHILE THE BLOOD BILIARY WAS AT 417. NO ADVERSE PATIENT IMPACT OR PATIENT DEATH WAS REPORTED."
+ },
+ {
+  "report_number": "2510954-2024-00046",
+  "date": "2024-09-02",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JAUNDICE - JM105",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE JAUNDICE METER, JM105, WAS ONE MONTH OVERDUE FOR CALIBRATION. THE CUSTOMER NOTICED THAT THE METER WAS GIVING LOW READINGS. FOR EXAMPLE, WHEN THE PATIENT'S SERUM BILIRUBIN (SBR) WAS 300, THE METER WOULD GIVE A READING OF 90. THE LOW READINGS WERE FOUND AFTER IT WAS USED ON A FEW PATIENTS, AND IT WAS AT THAT POINT THAT THE CUSTOMER CHECKED THE METER AND REALIZED IT NEEDED CALIBRATION. THE DEVICE WAS TAKEN OUT OF CLINICAL USE AND SENT TO DRAEGER FOR CALIBRATION. IT WAS STATED THAT THE CUSTOMER ALWAYS KEPT THE METER ON THE DOCKING STATION AND THE NURSE CHECKED THE DEVICE'S CHARGE ONCE A DAY."
+ },
+ {
+  "report_number": "2510954-2024-00034",
+  "date": "2024-06-13",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JAUNDICE JM105",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "THE CUSTOMER REPORTED LOW READING TCB APPROX 80UMOL/L AGAINST SBR:TCB 173 VS SBR 250 UMOL/L, TCB 292 VS SBR 378 UMOL/L. NO DATE OR EVENT OR OTHER INFORMATION WAS PROVIDED. NO ADVERSE PATIENT IMPACT OR DEATH REPORTED."
+ },
+ {
+  "report_number": "1220063-2025-00018",
+  "date": "2024-04-24",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JAUNDICE - JM103/105",
+  "manufacturer": "",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED A BLOOD SAMPLE WAS TAKEN FROM A BABY AT 8 DAYS OF AGE, FOR NON-WEIGHT GAIN; THE BABY WAS POTENTIALLY OUTGOING. HIS TRANSCUTANEOUS BILIRUBIN WAS MEASURED AT 252 MICROMOI/L (OUTSIDE THE PHOTOTHERAPY CURVE). AT THE TIME OF THE CHECK-UP, HIS PLASMA BILIRUBIN MEASUREMENT = 352 MICROMOI/L, WHICH EQUALS INDICATION FOR PHOTOTHERAPY TREATMENT. THE BABY RECEIVED 3 SESSIONS OF 3H00 OF PHOTOTHERAPY. READINGS OF THE JAUNDICE METER THAT ARE OUTSIDE SPECIFICATION IN THE LOWER DIRECTION MAY NOT BE OBVIOUS TO THE USER AND MAY NOT PROMPT A BLOOD TEST FOR VERIFICATION WHICH COULD LEAD TO A DELAY IN REQUIRED TREATMENT. IN THIS CASE THERE WAS NO ADVERSE PATIENT IMPACT."
+ },
+ {
+  "report_number": "2510954-2024-00004",
+  "date": "2024-01-11",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JAUNDICE JM105",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE JM105 PROVIDED LOW VALUES. NO ADVERSE PATIENT IMPACT WAS REPORTED."
+ },
+ {
+  "report_number": "1220063-2023-00057",
+  "date": "2023-11-25",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JM-105",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "False Negative Result",
+   "False Negative Result"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE PATIENT SHOWED SIGNS OF BILIRUBINEA BUT THE MEASUREMENT TAKEN WITH THE JM-105 INDICATED NO NEED FOR PHOTOTHERAPY. A BLOOD TEST PERFORMED LATER-ON INDEED SHOWED AN INCREASED BILIRUBIN LEVEL MAKING PHOTOTHERAPY NECESSARY."
+ },
+ {
+  "report_number": "1220063-2024-00006",
+  "date": "2023-11-25",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JM-105",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Unexpected Therapeutic Results",
+   "Unexpected Therapeutic Results"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE READINGS OF THE BILIRUBINMETER WERE FOUND TO BE LOW. IT WAS CONCLUDED THAT THIS IS LIKELY A MEASUREMENT ERROR WHEREUPON A BLOOD GAS ANALYSIS WAS INITIATED. THERE WAS NO DETAIL IN THE REPORT WHICH WOULD REASONABLY SUGGEST THAT THIS HAS LED TO A DELAY IN TREATMENT FOR THE PARTICULAR CASE OR TO ANY OTHER CONSEQUENCES FOR THE PATIENT."
+ },
+ {
+  "report_number": "2510954-2023-00015",
+  "date": "2023-07-24",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JM-105 JAUNDICE METER",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE DRAEGER JM105 JAUNDICE METER WAS READING LOWER THAN BLOOD SERUM. NO PATIENT INJURY WAS REPORTED."
+ },
+ {
+  "report_number": "2510954-2023-00014",
+  "date": "2023-07-13",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JM-105 JAUNDICE METER",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE DRAEGER JM105 JAUNDICE METER WAS PROVIDING INCONSISTENT/LOW READINGS. NO ADVERSE PATIENT IMPACT WAS REPORTED."
+ },
+ {
+  "report_number": "2510954-2023-00013",
+  "date": "2023-06-23",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JM-105 JAUNDICE METER",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE DRAEGER JM105 JAUNDICE METER WAS PROVIDING INCONSISTENT/LOW READINGS. NO ADVERSE PATIENT IMPACT WAS REPORTED."
+ },
+ {
+  "report_number": "2510954-2023-00011",
+  "date": "2023-06-20",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JM-105 JAUNDICE METER",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE JM105 JAUNDICE METER WAS MEASURING INCORRECTLY, THE READING WERE LOWER THAN EXPECTED. NO ADVERSE PATIENT IMPACT WAS REPORTED."
+ },
+ {
+  "report_number": "2510954-2023-00005",
+  "date": "2023-04-18",
+  "equipment_type": "bilirubinometer",
+  "brand_query": null,
+  "device_brand": "JM-105 JAUNDICE METER",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE CUSTOMER HAS CONSISTENTLY NOTED A DIFFERENCE IN A JM-105 JAUNDICE METERS READINGS OF 6 TO 7MG/DL LOWER FROM SERUM ON TWO DIFFERENT LABORATORY DEVICES. NO ADVERSE PATIENT IMPACT WAS REPORTED."
+ },
+ {
+  "report_number": "3011393376-2026-00734",
+  "date": "2026-11-17",
+  "equipment_type": "glucometer",
+  "brand_query": null,
+  "device_brand": "ACCU-CHEK ® AVIVA COMBO",
+  "manufacturer": "ROCHE DIABETES CARE, INC.",
+  "problems": [
+   "Image Display Error/Artifact"
+  ],
+  "narrative": "It was reported that the display of the blood glucose monitor was defective. There was a defective vertical pixel line over the display and the data was difficult to read."
+ },
+ {
+  "report_number": "2954323-2026-464841",
+  "date": "2026-11-17",
+  "equipment_type": "glucometer",
+  "brand_query": null,
+  "device_brand": "FreeStyle Neo",
+  "manufacturer": "Abbott Diabetes Care Inc",
+  "problems": [
+   "Failure to Power Up"
+  ],
+  "narrative": "The reporter contacted Abbott Diabetes Care, alleging the meter will not turn on. This complaint is being reported because the reported issue was not resolved with troubleshooting. There was no report of death, serious injury, or mistreatment associated with this event."
+ },
+ {
+  "report_number": "2954323-2026-464958",
+  "date": "2026-11-17",
+  "equipment_type": "glucometer",
+  "brand_query": null,
+  "device_brand": "FreeStyle Neo",
+  "manufacturer": "Abbott Diabetes Care Inc",
+  "problems": [
+   "Failure to Power Up"
+  ],
+  "narrative": "The reporter contacted Abbott Diabetes Care, alleging the meter will not turn on. This complaint is being reported because the reported issue was not resolved with troubleshooting. There was no report of death, serious injury, or mistreatment associated with this event."
+ },
+ {
+  "report_number": "2954323-2026-465060",
+  "date": "2026-11-17",
+  "equipment_type": "glucometer",
+  "brand_query": null,
+  "device_brand": "FreeStyle Neo",
+  "manufacturer": "Abbott Diabetes Care Inc",
+  "problems": [
+   "Failure to Power Up"
+  ],
+  "narrative": "The reporter contacted Abbott Diabetes Care, alleging the meter will not turn on. This complaint is being reported because the reported issue was not resolved with troubleshooting. There was no report of death, serious injury, or mistreatment associated with this event."
+ },
+ {
+  "report_number": "2954323-2026-465092",
+  "date": "2026-11-17",
+  "equipment_type": "glucometer",
+  "brand_query": null,
+  "device_brand": "FreeStyle Neo",
+  "manufacturer": "Abbott Diabetes Care Inc",
+  "problems": [
+   "Failure to Power Up"
+  ],
+  "narrative": "The reporter contacted Abbott Diabetes Care, alleging the meter will not turn on. This complaint is being reported because the reported issue was not resolved with troubleshooting. There was no report of death, serious injury, or mistreatment associated with this event."
+ },
+ {
+  "report_number": "2954323-2026-465112",
+  "date": "2026-11-17",
+  "equipment_type": "glucometer",
+  "brand_query": null,
+  "device_brand": "FreeStyle Neo",
+  "manufacturer": "Abbott Diabetes Care Inc",
+  "problems": [
+   "Failure to Power Up"
+  ],
+  "narrative": "The reporter contacted Abbott Diabetes Care, alleging the meter will not turn on. This complaint is being reported because the reported issue was not resolved with troubleshooting. There was no report of death, serious injury, or mistreatment associated with this event."
+ },
+ {
+  "report_number": "3003044483-2019-00010",
+  "date": "2019-07-02",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": "HemoCue",
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE AB RECEIVED A COMPLAINT THAT THE ANALYZER WAS SHOWING ERROR CODE E25."
+ },
+ {
+  "report_number": "3003044483-2019-00009",
+  "date": "2019-05-16",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": "HemoCue",
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE AB RECEIVED A COMPLAINT THAT THE ANALYZER HAD A FAULTY SWITCH AND DID NOT START."
+ },
+ {
+  "report_number": "3003044483-2019-00007",
+  "date": "2019-01-14",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": "HemoCue",
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE AB RECEIVED A COMPLAINT THAT THE ANALYZER WILL NOT POWER ON AND WAS SHOWING ERROR CODES."
+ },
+ {
+  "report_number": "3003044483-2019-00006",
+  "date": "2019-01-04",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": "HemoCue",
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE AB RECEIVED A COMPLAINT THAT THE ANALYZER WAS SHOWING ERROR CODE E05."
+ },
+ {
+  "report_number": "3003044483-2019-00004",
+  "date": "2018-11-27",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": "HemoCue",
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE (B)(4) RECEIVED A COMPLAINT THAT THE ANALYZER WAS SHOWING ERROR CODE E25."
+ },
+ {
+  "report_number": "3003044483-2019-00003",
+  "date": "2018-11-21",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": "HemoCue",
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE AB RECEIVED A COMPLAINT THAT THE ANALYZER WAS SHOWING ERROR CODE E25."
+ },
+ {
+  "report_number": "1219029-2022-00046",
+  "date": "2022-10-15",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": null,
+  "device_brand": "STAT PROFILE PRIME PLUS ANALYZER SYSTEM",
+  "manufacturer": "NOVA BIOMEDICAL CORPORATION",
+  "problems": [
+   "Low Readings",
+   "Low Readings"
+  ],
+  "narrative": "CUSTOMER REPORTS DISCREPANCIES IN HB RESULTS FOR ONE PATIENT."
+ },
+ {
+  "report_number": "1219029-2020-00004",
+  "date": "2020-01-01",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": null,
+  "device_brand": "STAT PROFILE PRIME PLUS ANALYZER SYSTEM",
+  "manufacturer": "NOVA BIOMEDICAL CORP",
+  "problems": [
+   "Incorrect Measurement",
+   "Incorrect Measurement"
+  ],
+  "narrative": "CUSTOMER REPORTED HIGH HEMOGLOBIN AND HEMATOCRIT PATIENT RESULTS USING NOVA PRIME PLUS ANALYZER WHEN COMPARED TO LAB REFERENCE METHOD. NO HARM OR INAPPROPRIATE TREATMENT WAS REPORTED."
+ },
+ {
+  "report_number": "3003044483-2019-00001",
+  "date": "2018-10-16",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": null,
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE (B)(4) RECEIVED A COMPLAINT THAT THE ANALYZER WAS SHOWING ERROR CODE E25."
+ },
+ {
+  "report_number": "3003044483-2019-00002",
+  "date": "2018-07-30",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": null,
+  "device_brand": "HEMOCUE HB 201+ SYSTEM",
+  "manufacturer": "HEMOCUE AB",
+  "problems": [
+   "Computer Software Problem",
+   "Solder Joint Fracture",
+   "Computer Software Problem",
+   "Solder Joint Fracture"
+  ],
+  "narrative": "HEMOCUE (B)(4) RECEIVED A COMPLAINT THAT THE ANALYZER DOES NOT STAY ON WHEN USING BATTERIES."
+ },
+ {
+  "report_number": "1217157-2016-00048",
+  "date": "2016-04-05",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": null,
+  "device_brand": "RAPIDPOINT 500",
+  "manufacturer": "SIEMENS HEALTHCARE DIAGNOSTICS",
+  "problems": [
+   "Incorrect, Inadequate or Imprecise Result or Readings",
+   "Incorrect, Inadequate or Imprecise Result or Readings"
+  ],
+  "narrative": "CUSTOMER REPORTED THAT WHEN THEY RUN A BLOOD SAMPLE TWICE ON INSTRUMENT, THE RESULTS FOR PCO2 DIDN'T MATCH. THERE WAS NO REPORT OF INJURY DUE TO THIS EVENT."
+ },
+ {
+  "report_number": "1217157-2016-00028",
+  "date": "2016-02-23",
+  "equipment_type": "haemoglobinometer",
+  "brand_query": null,
+  "device_brand": "RAPIDPOINT 500",
+  "manufacturer": "SIEMENS HEALTHCARE DIAGNOSTICS",
+  "problems": [
+   "Patient Data Problem"
+  ],
+  "narrative": "CUSTOMER REPORTED THAT INCORRECT PATIENT DEMOGRAPHICS WAS POPULATED WHEN THEY SCANNED BARCODE ACCESSION NUMBER ON (B)(4). CUSTOMER CONFIRMED THAT NO INCORRECT RESULTS WERE REPORTED. THERE WAS NO DELAY IN PATIENT REPORTING IMPACTING MEDICATION PROCEDURE, TREATMENT OR INTERVENTIONS FOR A PATIENT AND/OR TO PROTECT PUBLIC HEALTH."
+ },
+ {
+  "report_number": "2510954-2025-00005",
+  "date": "2025-08-05",
+  "equipment_type": "phototherapy",
+  "brand_query": null,
+  "device_brand": "BILILUX PHOTOTHERAPY LIGHT",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Unstable",
+   "Unstable"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE BILILUX SPRING ARM SPRUNG OUT AND HIT THE NURSE IN THE FACE WHEN THEY REMOVED THE BILILUX FROM THE QUICK COUPLING MECHANISM. THE NURSE DEVELOPED A BRUISE ON THEIR FACE. AN X-RAY OF THE INJURY WAS PERFORMED AND CONFIRMED THERE WAS NO FRACTURE. THE TENSION IN THE SPRING ARM WAS CONFIRMED TO BE FAULTY AND WAS UNABLE TO STAY IN PLACE. THE SPRING ARM, BILILUX, AND TROLLEY WERE REMOVED FROM SERVICE."
+ },
+ {
+  "report_number": "2510954-2025-00001",
+  "date": "2025-02-07",
+  "equipment_type": "phototherapy",
+  "brand_query": null,
+  "device_brand": "BILILUX PHOTOTHERAPY LIGHT",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC.",
+  "problems": [
+   "Device Dislodged or Dislocated",
+   "Device Fell",
+   "Device Dislodged or Dislocated",
+   "Device Fell"
+  ],
+  "narrative": "IT WAS REPORTED AS TIME PASSES ON THE BILILUX, THE PART HOLDING ARM SOCKET SLOWLY LOOSEN, THIS RESULTS IN DROPPING THE BILILUX HEAD DOWN TOWARDS THE PATIENT. THE DEVICE USED WITHOUT THE HOOD CLOSED. THERE WAS NO ADVERSE PATIENT IMPACT REPORTED."
+ },
+ {
+  "report_number": "2510954-2024-00036",
+  "date": "2024-06-30",
+  "equipment_type": "phototherapy",
+  "brand_query": null,
+  "device_brand": "BILILUX PHOTOTHERAPY LIGHT",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Device Dislodged or Dislocated",
+   "Device Dislodged or Dislocated"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE BILILUX DETACHED FROM THE CONNECTION TO THE ARTICULATING ARM. ACCORDING TO THE CLINICIAN IT DID FALL ONTO THE INFANT, AND THAT THE INFANT WAS NOT HARMED. NO ADVERSE PATIENT IMPACT OR DEATH REPORTED."
+ },
+ {
+  "report_number": "1220063-2024-00029",
+  "date": "2024-02-15",
+  "equipment_type": "phototherapy",
+  "brand_query": null,
+  "device_brand": "BILILUX PHOTOTHERAPY LIGHT",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Device Tipped Over",
+   "Device Tipped Over"
+  ],
+  "narrative": "A CUSTOMER REPORTED THAT A BILILUX SPRING ARM SLOWLY COLLAPSED ONTO PEDIATRIC PATIENT. NO DEATH WAS REPORTED, AND THE CUSTOMER CONFIRMED THAT THERE WAS NO PATIENT INJURY. IT WAS DETERMINED THAT THE SWING ARM BOLT HAD COME LOOSE OVER TIME AND REQUIRED TIGHTENING."
+ },
+ {
+  "report_number": "1220063-2024-00010",
+  "date": "2023-12-20",
+  "equipment_type": "phototherapy",
+  "brand_query": null,
+  "device_brand": "BILILUX PHOTOTHERAPY LIGHT",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Detachment of Device or Device Component",
+   "Device Dislodged or Dislocated",
+   "Detachment of Device or Device Component",
+   "Device Dislodged or Dislocated"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE PHOTO THERAPY LAMP WAS DISLODGED FROM ITS STAND AND FELL INTO THE PATIENT COMPARTMENT. IT WAS CONFIRMED BY THE USER THAT THE REPORTED INCIDENT DID NOT RESULT IN ANY HEALTH CONSEQUENCES FOR THE PATIENT."
+ },
+ {
+  "report_number": "1220063-2024-00009",
+  "date": "2023-10-23",
+  "equipment_type": "phototherapy",
+  "brand_query": null,
+  "device_brand": "BILILUX PHOTOTHERAPY LIGHT",
+  "manufacturer": "DRAEGER MEDICAL SYSTEMS, INC",
+  "problems": [
+   "Detachment of Device or Device Component",
+   "Device Dislodged or Dislocated",
+   "Detachment of Device or Device Component",
+   "Device Dislodged or Dislocated"
+  ],
+  "narrative": "IT WAS REPORTED THAT THE PHOTO THERAPY LAMP WAS DISLODGED FROM ITS STAND AND FELL INTO THE PATIENT COMPARTMENT. IT WAS CONFIRMED BY THE USER THAT THE REPORTED INCIDENT DID NOT RESULT IN ANY HEALTH CONSEQUENCES FOR THE PATIENT."
+ },
+ {
+  "report_number": "3036470679-2026-00223",
+  "date": "2026-10-31",
+  "equipment_type": "radiant_warmer",
+  "brand_query": null,
+  "device_brand": "Giraffe IRS",
+  "manufacturer": "Datex-Ohmeda, Inc.",
+  "problems": [
+   "No Flow"
+  ],
+  "narrative": "It was reported that there was a malfunction during pre-use checkout resulting in oxygen therapy failure.\\There was no patient involvement."
+ },
+ {
+  "report_number": "3036470679-2026-00224",
+  "date": "2026-10-31",
+  "equipment_type": "radiant_warmer",
+  "brand_query": null,
+  "device_brand": "Giraffe IRS",
+  "manufacturer": "Datex-Ohmeda, Inc.",
+  "problems": [
+   "Insufficient Flow or Under Infusion"
+  ],
+  "narrative": "It was reported that there was a malfunction during pre-use checkout resulting in oxygen concentration failure.\\There was no patient involvement."
+ },
+ {
+  "report_number": "3008729547-2026-00112",
+  "date": "2026-10-21",
+  "equipment_type": "radiant_warmer",
+  "brand_query": null,
+  "device_brand": "Panda",
+  "manufacturer": "Critikon de Mexico S. de R.L. de C.V.",
+  "problems": [
+   "Break"
+  ],
+  "narrative": "It was reported that the unit had a broken side panel. There was no patient involvement."
+ },
+ {
+  "report_number": "3036470679-2026-00209",
+  "date": "2026-10-13",
+  "equipment_type": "radiant_warmer",
+  "brand_query": null,
+  "device_brand": "Giraffe IRS",
+  "manufacturer": "Datex-Ohmeda, Inc.",
+  "problems": [
+   "No Flow"
+  ],
+  "narrative": "It was reported that there was a malfunction during pre-use checkout resulting in preventing oxygen therapy.\\There was no patient involvement."
+ },
+ {
+  "report_number": "3036470679-2026-00207",
+  "date": "2026-10-07",
+  "equipment_type": "radiant_warmer",
+  "brand_query": null,
+  "device_brand": "Panda",
+  "manufacturer": "Datex-Ohmeda, Inc.",
+  "problems": [
+   "Mechanical Problem"
+  ],
+  "narrative": "It was reported that there was a malfunction during pre-use checkout resulting in loss of oxygen therapy.\\There was no patient involvement."
+ },
+ {
+  "report_number": "3036470679-2026-00208",
+  "date": "2026-10-07",
+  "equipment_type": "radiant_warmer",
+  "brand_query": null,
+  "device_brand": "Giraffe IRS",
+  "manufacturer": "Datex-Ohmeda, Inc.",
+  "problems": [
+   "Mechanical Problem"
+  ],
+  "narrative": "It was reported that there was a malfunction during pre-use checkout resulting in and oxygen concentration issue.\\There was no patient involvement."
+ }
+]

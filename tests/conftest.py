@@ -1,0 +1,127 @@
+"""Tests hors ligne : base temporaire, modèle et recherche simulés. Aucun appel réseau."""
+from __future__ import annotations
+
+import json
+import os
+import secrets
+
+import pytest
+from cryptography.fernet import Fernet
+
+os.environ.update(JWT_SECRET=secrets.token_hex(32), APPROVAL_SECRET=secrets.token_hex(32),
+                  DATA_KEY=Fernet.generate_key().decode(), DEMO_PASSWORD="test-" + secrets.token_hex(4))
+
+
+@pytest.fixture(autouse=True)
+def environment(tmp_path, monkeypatch):
+    from medimaint import db, storage
+    from medimaint.agent import graph
+    from medimaint.config import get_settings
+    for name in ("DATABASE_URL", "QDRANT_URL", "MINIO_ENDPOINT"):
+        monkeypatch.setenv(name, "")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    for cached in (get_settings, db._factory, storage.get_store, graph.get_graph):
+        cached.cache_clear()
+    from scripts.setup import seed_database
+    seed_database()
+    yield
+    if graph.get_graph.cache_info().currsize:
+        graph.get_graph().checkpointer.conn.close()
+    db._factory().kw["bind"].dispose()
+
+
+DOC = {"uid": "module_oxygen_concentrator@2024-12#section_14_3", "document_id": "module_oxygen_concentrator",
+       "version": "2024-12", "page": 14, "element_id": "section_14_3", "kind": "section",
+       "title": "TROUBLESHOOTING FAILURES > No flow from oxygen ports", "equipment_type": "oxygen_concentrator",
+       "brand": None, "image_key": None, "score": 5.0, "text": "Check: Oxygen outlet port for debris or blockages"}
+
+
+class FakeModel:
+    """Modèle programmable : `replies[prompt]` est une valeur ou une liste consommée dans l'ordre."""
+
+    def __init__(self):
+        self.calls, self.replies, self.prompts = [], {}, []
+
+    def ask(self, messages, schema, *, vision, timeout):
+        from medimaint import llm
+        from medimaint.schemas import EvidenceCheck, ModelAnswer, TicketDraft, VisualAnalysis
+        name = {ModelAnswer: "answer", EvidenceCheck: "check", TicketDraft: "ticket", VisualAnalysis: "visual"}[schema]
+        self.calls.append(name)
+        self.prompts.append(str(messages))
+        reply = self.replies.get(name, DEFAULTS[name])
+        if isinstance(reply, list):
+            reply = reply.pop(0) if len(reply) > 1 else reply[0]
+        if isinstance(reply, Exception):
+            raise reply
+        return llm.LLMResult(schema.model_validate(reply), 100, "fake")
+
+
+ANSWER = {"status": "answered", "answer": "Vérifier que le port de sortie n'est pas obstrué.",
+          "citations": [{"document_id": DOC["document_id"], "page": 14, "element_id": "section_14_3"}],
+          "visual_observations": [], "hypotheses": [], "uncertainties": [], "clarification_question": None}
+DEFAULTS = {"answer": ANSWER,
+            "check": {"claims": [{"claim": "port", "supported": True}], "contradiction_between_sources": False},
+            "ticket": {"title": "Concentrateur : débit nul", "description": "Contrôler le port de sortie."},
+            "visual": {"legible": True, "equipment_type": "oxygen_concentrator", "brand_text": None,
+                       "displayed_text": None, "indicators": [], "observations": ["appareil gris"],
+                       "unreadable_details": []}}
+
+
+@pytest.fixture
+def model(monkeypatch):
+    from medimaint import llm
+    fake = FakeModel()
+    monkeypatch.setattr(llm, "structured", fake.ask)
+    return fake
+
+
+@pytest.fixture
+def docs(monkeypatch):
+    """Recherche simulée ; la liste est modifiable par le test."""
+    from langchain_core.documents import Document
+
+    from medimaint.rag import retriever
+    found = [dict(DOC)]
+
+    def search(self, query, *, run_manager=None):
+        return [Document(page_content=d["text"], metadata={k: v for k, v in d.items() if k != "text"}) for d in found]
+
+    monkeypatch.setattr(retriever.MultimodalRetriever, "_get_relevant_documents", search)
+    return found
+
+
+@pytest.fixture
+def direct_mcp(monkeypatch):
+    """Remplace le transport HTTP par un appel direct aux fonctions du serveur, jetons compris."""
+    from medimaint import mcp_client, mcp_server
+    from medimaint.security import issue_access_token, read_access_token
+    functions = {"get_equipment_history": mcp_server.history, "get_open_tickets": mcp_server.open_tickets,
+                 "create_ticket": mcp_server.create}
+    calls = []
+
+    def call(tool, arguments, principal, timeout=15):
+        calls.append((tool, json.loads(json.dumps(arguments))))
+        try:
+            return functions[tool](read_access_token(issue_access_token(principal, 2)), **arguments)
+        except (PermissionError, ValueError) as exc:
+            raise mcp_client.MCPError(str(exc)) from exc
+
+    monkeypatch.setattr(mcp_client, "call_tool", call)
+    return calls
+
+
+@pytest.fixture
+def api(model, docs, direct_mcp):
+    from fastapi.testclient import TestClient
+
+    from medimaint.api import _failures, app
+    _failures.clear()
+    with TestClient(app) as client:
+        client.headers.clear()
+
+        def login(username):
+            token = client.post("/auth/login", json={"username": username, "password": os.environ["DEMO_PASSWORD"]})
+            return {"Authorization": "Bearer " + token.json()["access_token"]}
+
+        client.login = login
+        yield client

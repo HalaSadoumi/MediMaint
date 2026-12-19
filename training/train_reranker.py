@@ -1,0 +1,159 @@
+"""Adaptation du petit reranker multilingue sur CPU, comparée aux deux références.
+
+Usage : uv run python -m training.train_reranker [--epochs 3]   (API arrêtée)
+Le modèle adapté n'est activé que s'il dépasse le reranker d'origine sur la VALIDATION.
+Le test (types d'équipement jamais vus) ne sert qu'au rapport.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import time
+from pathlib import Path
+
+import torch
+from sqlalchemy import select
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+from evaluation.metrics import summarize
+from medimaint.config import ROOT, get_settings
+from medimaint.db import Element, session
+from medimaint.rag import encoders, index
+from medimaint.rag.retriever import passage_text
+
+HERE = Path(__file__).resolve().parent
+MAX_LEN = 256
+
+
+def score(model, tok, query: str, passages: list[str]) -> list[float]:
+    out: list[float] = []
+    with torch.inference_mode():
+        for i in range(0, len(passages), 16):
+            batch = tok([query] * len(passages[i:i + 16]), passages[i:i + 16], truncation="only_second", padding=True,
+                        max_length=MAX_LEN, return_tensors="pt")
+            out += model(**batch).logits.reshape(-1).tolist()
+    return out
+
+
+def build_pools(triplets: list[dict], elements: dict[str, Element]) -> list[dict]:
+    """Candidats fixes (20 premiers de l'index texte), identiques pour les trois systèmes."""
+    pools: dict[tuple, dict] = {}
+    for t in triplets:
+        scope = None if t["named"] else t["equipment_type"]
+        pool = pools.setdefault((t["query"], scope, t["brand"]), {"query": t["query"], "named": t["named"],
+                                                                  "gold": set()})
+        pool["gold"].update(t["gold_uids"])
+    for (query, scope, brand), pool in pools.items():
+        hits = index.search("text", encoders.embed_query(query), ("respiratoire", "neonatalogie", "responsables"),
+                            scope, None if pool["named"] else brand, 20, figure=False)
+        pool["candidates"] = [u for u, _ in hits if u in elements]
+    return list(pools.values())
+
+
+def evaluate(pools: list[dict], elements: dict, model=None, tok=None) -> dict:
+    rows = []
+    for p in pools:
+        ranked = p["candidates"]
+        if model is not None:
+            texts = [passage_text(elements[u], p["named"]) for u in ranked]
+            scores = score(model, tok, p["query"], texts)
+            ranked = [u for _, u in sorted(zip(scores, ranked, strict=True), key=lambda x: -x[0])]
+        rows.append((ranked, p["gold"]))
+    return summarize(rows)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--lr", type=float, default=3e-5)
+    args = parser.parse_args()
+    s = get_settings()
+    torch.manual_seed(7)
+    rng = random.Random(7)
+    triplets = [json.loads(line) for line in (HERE / "triplets.jsonl").read_text(encoding="utf-8").splitlines()]
+    with session() as db:
+        elements = {e.uid: e for e in db.scalars(select(Element))}
+    split = {name: [t for t in triplets if t["split"] == name] for name in ("train", "validation", "test")}
+    pools = {name: build_pools(split[name], elements) for name in ("validation", "test")}
+    encoders.release()
+
+    tok = AutoTokenizer.from_pretrained(s.reranker_base)
+    model = AutoModelForSequenceClassification.from_pretrained(s.reranker_base, dtype=torch.float32)
+    model.eval()
+    report = {"triplets": {k: len(v) for k, v in split.items()}, "epochs": args.epochs, "lr": args.lr,
+              "base_model": s.reranker_base, "index": index.active_version(), "history": []}
+    for name, pool in pools.items():
+        report[name] = {"sans_reranker": evaluate(pool, elements),
+                        "reranker_origine": evaluate(pool, elements, model, tok)}
+        print(name, report[name], flush=True)
+
+    # Vocabulaire et 6 premières couches gelés : moins de mémoire, moins de surapprentissage.
+    layers = model.base_model.encoder.layer
+    for module in (model.base_model.embeddings, *layers[:6]):
+        for parameter in module.parameters():
+            parameter.requires_grad = False
+    params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
+    size, steps = 8, args.epochs * (len(split["train"]) // 8)
+    scheduler = torch.optim.lr_scheduler.LinearLR(optimizer, 1.0, 0.1, total_iters=steps)
+    best, best_state, started = report["validation"]["reranker_origine"]["ndcg@5"], None, time.time()
+    for epoch in range(1, args.epochs + 1):
+        model.train()
+        rng.shuffle(split["train"])
+        total = 0.0
+        for i in range(0, len(split["train"]) - size + 1, size):
+            batch = split["train"][i:i + size]
+            queries = [t["query"] for t in batch]
+            enc = tok(queries * 2, [t["positive"] for t in batch] + [t["negative"] for t in batch],
+                      truncation="only_second", padding=True, max_length=MAX_LEN, return_tensors="pt")
+            logits = model(**enc).logits.reshape(2, size)
+            loss = torch.nn.functional.softplus(logits[1] - logits[0]).mean()       # perte par paires
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
+            optimizer.step()
+            scheduler.step()
+            optimizer.zero_grad(set_to_none=True)
+            total += loss.item()
+        model.eval()
+        val = evaluate(pools["validation"], elements, model, tok)
+        report["history"].append({"epoch": epoch, "loss": round(total / (len(split["train"]) // size), 4), **val})
+        print(report["history"][-1], f"{time.time() - started:.0f} s", flush=True)
+        if val["ndcg@5"] > best:
+            best = val["ndcg@5"]
+            best_state = {k: v.detach().clone() for k, v in model.state_dict().items() if "embeddings" not in k}
+    report["train_seconds"] = round(time.time() - started)
+    if best_state:
+        model.load_state_dict(best_state, strict=False)
+    for name, pool in pools.items():
+        report[name]["reranker_adapte"] = evaluate(pool, elements, model, tok)
+        print(name, "adapté", report[name]["reranker_adapte"], flush=True)
+    report["active"] = best_state is not None
+    if best_state:
+        version = "reranker-" + time.strftime("%Y%m%d-%H%M")
+        target = s.models_dir / version
+        model.half().save_pretrained(target)
+        tok.save_pretrained(target)
+        pointer = s.models_dir / "reranker_active.json"
+        previous = json.loads(pointer.read_text())["active"] if pointer.exists() else None
+        pointer.write_text(json.dumps({"active": version, "previous": previous}))
+        report["version"] = version
+    (ROOT / "evaluation" / "reranker_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1),
+                                                              encoding="utf-8")
+    log_mlflow(report)
+
+
+def log_mlflow(report: dict) -> None:
+    import mlflow
+    mlflow.set_tracking_uri(f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
+    mlflow.set_experiment("medimaint-reranker")
+    with mlflow.start_run(run_name=report.get("version", "non activé")):
+        mlflow.log_params({k: report[k] for k in ("base_model", "epochs", "lr", "index")} | report["triplets"])
+        for name in ("validation", "test"):
+            for system, values in report[name].items():
+                mlflow.log_metrics({f"{name}_{system}_{k.replace('@', '_at_')}": v for k, v in values.items()})
+        mlflow.log_dict(report, "report.json")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,20 @@
+name: CI
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run python -m corpus.download
+      - run: uv run pytest
+      - name: Vulnérabilités des dépendances
+        run: uv export --no-hashes --no-default-groups --no-emit-project > req.txt && uvx pip-audit -r req.txt --no-deps --disable-pip
+        continue-on-error: true
+      - name: Recherche de secrets
+        uses: gitleaks/gitleaks-action@v2
+        env: {GITHUB_TOKEN: "${{ github.token }}"}

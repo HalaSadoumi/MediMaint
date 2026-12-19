@@ -1,6 +1,6 @@
 """Triplets du reranker, dérivés des documents réels.
 
-- requête : titre ou symptôme publié dans le manuel (anglais), et sa traduction (training/titres_fr.json) ;
+- requête : titre ou symptôme publié dans le manuel (anglais), et sa traduction (corpus/titres_fr.json) ;
 - passage positif : la section correspondante, mot pour mot ;
 - négatif difficile : le passage le plus proche selon l'index texte qui ne répond pas à la requête, en
   priorité le MÊME symptôme sur un AUTRE équipement.
@@ -12,17 +12,17 @@ from __future__ import annotations
 
 import json
 import random
-import re
 from collections import Counter
 from pathlib import Path
 
 from sqlalchemy import select
 
 from corpus.equipment import TYPES
+from medimaint.config import ROOT
 from medimaint.db import Element, session
 from medimaint.rag import encoders, index
 from medimaint.rag.query import strip_equipment
-from medimaint.rag.retriever import passage_text
+from medimaint.rag.retriever import passage_text, short_title
 
 HERE = Path(__file__).resolve().parent
 SPLITS = {"validation": {"flow_splitter", "haemoglobinometer"},
@@ -31,17 +31,13 @@ ALL_GROUPS = ("respiratoire", "neonatalogie", "responsables")
 TEMPLATES = ("{t}, {e}", "{e} : {t}", "{t} ({e}) ?")
 
 
-def short_title(title: str) -> str:
-    return re.sub(r"^\d+\.? ", "", title.split(" > ")[-1]).strip().lower()
-
-
 def split_of(equipment_type: str) -> str:
     return next((name for name, types in SPLITS.items() if equipment_type in types), "train")
 
 
 def main() -> None:
     rng = random.Random(7)
-    french = json.loads((HERE / "titres_fr.json").read_text(encoding="utf-8"))
+    french = json.loads((ROOT / "corpus" / "titres_fr.json").read_text(encoding="utf-8"))
     meaning = {title: variants[0] for title, variants in french.items()}       # titres anglais synonymes
     with session() as db:
         rows = [e for e in db.scalars(select(Element).where(Element.kind == "section").order_by(Element.uid))
@@ -79,7 +75,8 @@ def main() -> None:
             triplets.append({"split": split_of(e.equipment_type), "language": language, "named": named, "query": query,
                              "equipment_type": e.equipment_type, "brand": e.brand, "positive_uid": e.uid,
                              "negative_uid": negative.uid, "gold_uids": equivalents,
-                             "positive": passage_text(e, named), "negative": passage_text(negative, named)})
+                             "positive": passage_text(e, named, False),
+                             "negative": passage_text(negative, named, False)})
     path = HERE / "triplets.jsonl"
     path.write_text("\n".join(json.dumps(t, ensure_ascii=False) for t in triplets) + "\n", encoding="utf-8")
     print(len(triplets), "triplets", Counter(t["split"] for t in triplets), Counter(t["language"] for t in triplets))

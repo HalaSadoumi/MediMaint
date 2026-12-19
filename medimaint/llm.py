@@ -47,7 +47,7 @@ def _chat(vision: bool, name: str) -> ChatOpenAI:
     if provider() == "groq":
         reasoning = "none" if name.startswith("qwen/") else "low"
         return ChatOpenAI(**common, api_key=s.groq_api_key, base_url="https://api.groq.com/openai/v1",
-                          max_completion_tokens=s.max_output_tokens if vision else s.max_output_tokens + 500,
+                          max_completion_tokens=s.max_output_tokens,
                           reasoning_effort=reasoning, use_responses_api=False)
     return ChatOpenAI(**common, api_key=s.openai_api_key, max_completion_tokens=s.max_output_tokens,
                       use_responses_api=False)

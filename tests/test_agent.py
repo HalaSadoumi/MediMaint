@@ -21,8 +21,8 @@ def test_answer_keeps_only_retrieved_citations(api, model):
 
 
 def test_unsupported_claims_are_regenerated_then_abstained(api, model):
-    bad = {"claims": [{"claim": "faux", "supported": False}], "contradiction_between_sources": False}
-    model.replies["check"] = [bad, {**bad, "claims": [{"claim": "ok", "supported": True}]}]
+    bad = {"claims": [{"number": 1, "supported": False}], "contradiction_between_sources": False}
+    model.replies["check"] = [bad, {**bad, "claims": [{"number": 1, "supported": True}]}]
     assert ask(api, "amina")["response"]["status"] == "answered"
     assert "CORRECTION DEMANDÉE" in model.prompts[2]
     model.replies["check"] = bad
@@ -142,3 +142,22 @@ def test_quota_and_conversation_privacy(api, monkeypatch):
     assert api.get("/conversations", headers=api.login("leila")).json() == []
     monkeypatch.setattr(get_settings(), "daily_requests_per_user", 1)
     assert api.post("/ask", data={"question": Q}, headers=api.login("amina")).status_code == 429
+
+
+def test_minority_of_unsupported_sentences_is_removed(api, model):
+    model.replies["answer"] = {**ANSWER, "answer": "1. Vérifier le port.\n2. Vérifier le filtre.\n3. Remplacer le laser."}
+    model.replies["check"] = {"claims": [{"number": 3, "supported": False}], "contradiction_between_sources": False}
+    r = ask(api, "amina")["response"]
+    assert r["status"] == "answered" and "laser" not in r["answer"] and "filtre" in r["answer"]
+    assert any("retirée" in u for u in r["uncertainties"])
+
+
+def test_locked_index_gives_a_clear_message(api, monkeypatch):
+    from medimaint.rag import index, retriever
+
+    def locked(*args, **kwargs):
+        raise index.IndexUnavailable("Index verrouillé.")
+
+    monkeypatch.setattr(retriever.MultimodalRetriever, "_get_relevant_documents", locked)
+    response = api.post("/ask", data={"question": Q}, headers=api.login("amina"))
+    assert response.status_code == 503 and response.json()["detail"] == "Index verrouillé."

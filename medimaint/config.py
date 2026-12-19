@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     vision_model: str = "qwen/qwen3.8-27b"
-    text_model: str = "openai/gpt-oss-20b"
+    text_model: str = "openai/gpt-oss-120b"
     openai_model: str = "gpt-4o-mini"
 
     # Secrets applicatifs
@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     whatsapp_api_version: str = "v23.0"     # reprendre la version affichée dans la console Meta
 
     # Recherche
+    warm_up: bool = True
     embedding_model: str = "intfloat/multilingual-e5-small"
     reranker_base: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
     clip_image_model: str = "sentence-transformers/clip-ViT-B-32"
@@ -67,7 +68,7 @@ class Settings(BaseSettings):
     max_image_side: int = 1024
     max_question_chars: int = 2000
     max_context_chars: int = 5000
-    max_output_tokens: int = 900
+    max_output_tokens: int = 2000     # en dessous, Qwen abrège ses réponses en plein mot
     daily_requests_per_user: int = 60
     retention_days: int = 30
 

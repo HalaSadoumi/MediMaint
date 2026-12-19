@@ -56,7 +56,7 @@ def evaluate(pools: list[dict], elements: dict, model=None, tok=None) -> dict:
     for p in pools:
         ranked = p["candidates"]
         if model is not None:
-            texts = [passage_text(elements[u], p["named"]) for u in ranked]
+            texts = [passage_text(elements[u], p["named"], False) for u in ranked]
             scores = score(model, tok, p["query"], texts)
             ranked = [u for _, u in sorted(zip(scores, ranked, strict=True), key=lambda x: -x[0])]
         rows.append((ranked, p["gold"]))
@@ -77,6 +77,7 @@ def main() -> None:
     split = {name: [t for t in triplets if t["split"] == name] for name in ("train", "validation", "test")}
     pools = {name: build_pools(split[name], elements) for name in ("validation", "test")}
     encoders.release()
+    index.client().close()          # libère l'index : l'application reste utilisable
 
     tok = AutoTokenizer.from_pretrained(s.reranker_base)
     model = AutoModelForSequenceClassification.from_pretrained(s.reranker_base, dtype=torch.float32)

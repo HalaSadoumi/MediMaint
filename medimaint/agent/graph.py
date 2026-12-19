@@ -275,6 +275,13 @@ def valid_citations(draft: dict, docs: list[dict]) -> tuple[list[dict], bool]:
     return unique, len(kept) == len(draft["citations"])
 
 
+def split_sentences(answer: str) -> list[str]:
+    """Phrases ou lignes ; la numérotation « 1. » d'une liste ne coupe pas la phrase."""
+    parts = [p.strip() for line in answer.splitlines()
+             for p in re.split(r"(?<=[^\d\s][.!?])\s+(?=[A-ZÀ-Ý«])", line.strip())]
+    return [p for p in parts if p]
+
+
 def verify(state: AgentState) -> dict:
     draft = dict(state["draft"])
     citations, all_valid = valid_citations(draft, state["docs"])
@@ -293,15 +300,23 @@ def verify(state: AgentState) -> dict:
     evidence = _evidence_text(cited, get_settings().max_context_chars)
     if state.get("history"):
         evidence += "\n\n[historique FDA]\n" + json.dumps(state["history"][:4], ensure_ascii=False)[:1800]
+    sentences = split_sentences(draft["answer"])
+    numbered = "\n".join(f"{i}. [{s}]" for i, s in enumerate(sentences, 1))
     try:
         check, counters = _ask(state, "evidence_check", EvidenceCheck, images=_figure_urls(cited, 1) or None,
-                               answer=draft["answer"], evidence=evidence)
+                               answer=numbered, evidence=evidence)
     except llm.LLMUnavailable as exc:
         notes.append(f"Vérification automatique des preuves non effectuée ({exc}) : relire les passages cités.")
         return getattr(exc, "counters", {}) | {"draft": draft, "verified": True, "notes": notes}
     if check.contradiction_between_sources:
         notes.append("Les sources citées se contredisent : faire confirmer par le responsable de maintenance.")
-    unsupported = [c.claim for c in check.claims if not c.supported]
+    rejected = {c.number for c in check.claims if not c.supported}
+    unsupported = [s for i, s in enumerate(sentences, 1) if i in rejected]
+    if unsupported and state["attempts"] >= 2 and len(unsupported) * 2 < len(sentences):
+        # Après la reprise, une minorité de phrases douteuses est retirée plutôt que de tout rejeter.
+        draft["answer"] = "\n".join(s for i, s in enumerate(sentences, 1) if i not in rejected)
+        notes.append(f"{len(unsupported)} phrase(s) non soutenue(s) par les extraits retirée(s) de la réponse.")
+        unsupported = []
     feedback = ("CORRECTION DEMANDÉE : ces affirmations ne sont pas soutenues par les extraits, retire-les ou "
                 "corrige-les : " + " | ".join(unsupported[:5])) if unsupported else ""
     return counters | {"draft": draft, "verified": not unsupported, "feedback": feedback, "notes": notes}

@@ -1,22 +1,39 @@
 """RAG multimodal : recherche texte + image, fusion RRF, reranking, composant LangChain."""
 from __future__ import annotations
 
+import json
+import re
+from functools import lru_cache
+
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document as LCDocument
 from langchain_core.retrievers import BaseRetriever
 from sqlalchemy import select
 
 from corpus.equipment import TYPES
-from medimaint.config import get_settings
+from medimaint.config import ROOT, get_settings
 from medimaint.db import Element, session
 from medimaint.rag import encoders, index
 from medimaint.rag.query import strip_equipment, wants_figure
 
 
-def passage_text(e: Element, with_equipment: bool = False) -> str:
-    """Titre court puis extrait. Le nom d'équipement n'est ajouté que si la recherche n'est pas déjà filtrée."""
+@lru_cache
+def _french_titles() -> dict[str, list[str]]:
+    return json.loads((ROOT / "corpus" / "titres_fr.json").read_text(encoding="utf-8"))
+
+
+def short_title(title: str) -> str:
+    return re.sub(r"^\d+\.? ", "", title.split(" > ")[-1]).strip().lower()
+
+
+def passage_text(e: Element, with_equipment: bool = False, with_french: bool = True) -> str:
+    """Texte vu par les encodeurs (jamais affiché ni cité) : titre, sa traduction française, extrait.
+
+    Le nom d'équipement n'est ajouté que si la recherche n'est pas déjà filtrée.
+    """
+    french = " / ".join(_french_titles().get(short_title(e.title), [])) if with_french else ""
     name = f"{TYPES[e.equipment_type].name} {e.brand or ''} | " if with_equipment else ""
-    return f"{name}{e.title.split(' > ')[-1]}\n{e.text}"
+    return f"{name}{e.title.split(' > ')[-1]}{' / ' + french if french else ''}\n{e.text}"
 
 
 def rrf(rankings: list[list[str]], weights: list[float] | None = None, k: int = 60) -> list[tuple[str, float]]:
@@ -55,7 +72,7 @@ class MultimodalRetriever(BaseRetriever):
         weights = [1.0, 0.8, 1.2 if figure_first else 0.5]
         if self.use_visual:
             rankings.append([u for u, _ in index.search("image", encoders.embed_visual_query(query), *scope, 6)])
-            weights.append(1.0 if figure_first else 0.4)
+            weights.append(0.4)       # CLIP seul distingue mal deux schémas du même appareil
             if self.photo:
                 import io
 
@@ -89,7 +106,8 @@ class MultimodalRetriever(BaseRetriever):
         others = [c for c in ranked if c[0].kind != "figure"]
         if figure_first:
             # Le reranker juge mal les étiquettes courtes d'un schéma : garder l'ordre de la fusion.
-            figures.sort(key=lambda c: order[c[0].uid])
+            # Marque connue : ses propres schémas passent avant les schémas génériques.
+            figures.sort(key=lambda c: (self.brand is not None and c[0].brand != self.brand, order[c[0].uid]))
             quota = min(2, len(figures))
             return figures[:quota] + others[:self.top_k - quota]
         keep = {id(c) for c in figures[:1]}

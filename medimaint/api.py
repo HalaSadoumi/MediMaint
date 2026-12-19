@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import statistics
+import threading
 import time
 import uuid
 from collections import defaultdict, deque
@@ -37,7 +38,7 @@ from medimaint.db import (
     now,
     session,
 )
-from medimaint.rag import index
+from medimaint.rag import encoders, index
 from medimaint.security import (
     AccessDenied,
     Principal,
@@ -70,9 +71,23 @@ def purge() -> None:
         graph.get_graph().checkpointer.delete_thread(run_id)
 
 
+def warm_up() -> None:
+    """Charge les modèles au démarrage : sinon la première question attend plus de 40 s."""
+    try:
+        encoders.embed_query("préchauffage")
+        encoders.embed_visual_query("préchauffage")
+        encoders.rerank_scores("préchauffage", ["texte"])
+        index.client()
+        log.warning("Modèles chargés : MediMaint est prêt.")
+    except Exception as exc:  # noqa: BLE001 (la première question signalera le problème)
+        log.error("préchargement impossible : %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     purge()
+    if get_settings().warm_up:
+        threading.Thread(target=warm_up, daemon=True).start()
     yield
 
 
@@ -174,6 +189,8 @@ def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated
         photo_key = get_store().put(f"photos/{run_id}.bin", encrypt(data))
     try:
         result = graph.ask(run_id, user.username, question, equipment_id or None, photo_key)
+    except index.IndexUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
     except Exception as exc:
         log.error("run %s : %s", run_id, type(exc).__name__)
         raise HTTPException(500, "Le traitement a échoué. Réessayez ou prévenez le responsable.") from exc

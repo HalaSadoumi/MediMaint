@@ -20,6 +20,7 @@ def environment(tmp_path, monkeypatch):
     for name in ("DATABASE_URL", "QDRANT_URL", "MINIO_ENDPOINT"):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("WARM_UP", "false")
     for cached in (get_settings, db._factory, storage.get_store, graph.get_graph):
         cached.cache_clear()
     from scripts.setup import seed_database
@@ -60,7 +61,7 @@ ANSWER = {"status": "answered", "answer": "Vérifier que le port de sortie n'est
           "citations": [{"document_id": DOC["document_id"], "page": 14, "element_id": "section_14_3"}],
           "visual_observations": [], "hypotheses": [], "uncertainties": [], "clarification_question": None}
 DEFAULTS = {"answer": ANSWER,
-            "check": {"claims": [{"claim": "port", "supported": True}], "contradiction_between_sources": False},
+            "check": {"claims": [{"number": 1, "supported": True}], "contradiction_between_sources": False},
             "ticket": {"title": "Concentrateur : débit nul", "description": "Contrôler le port de sortie."},
             "visual": {"legible": True, "equipment_type": "oxygen_concentrator", "brand_text": None,
                        "displayed_text": None, "indicators": [], "observations": ["appareil gris"],

@@ -14,7 +14,11 @@ from qdrant_client import models as q
 from medimaint.config import get_settings
 
 EXTRACTION_VERSION = "x1"       # change -> nouvelle extraction
-VECTOR_VERSION = "v2"           # change -> nouveaux vecteurs
+VECTOR_VERSION = "v3"           # change -> nouveaux vecteurs
+
+
+class IndexUnavailable(RuntimeError):
+    """Index absent ou verrouillé par un autre processus."""
 
 
 @lru_cache
@@ -27,8 +31,8 @@ def client() -> QdrantClient:
         atexit.register(local.close)
         return local
     except RuntimeError as exc:
-        raise RuntimeError("L'index local est déjà ouvert par un autre processus (API en cours ?). "
-                           "Arrêter l'API ou utiliser QDRANT_URL.") from exc
+        raise IndexUnavailable("L'index est occupé par un autre processus (évaluation ou entraînement en cours). "
+                               "Attendre sa fin, ou l'arrêter, puis réessayer.") from exc
 
 
 def _pointer():
@@ -42,7 +46,7 @@ def state() -> dict:
 def active_version() -> str:
     version = state().get("active")
     if not version:
-        raise RuntimeError("Aucun index actif : lancer « uv run python -m scripts.setup ».")
+        raise IndexUnavailable("Aucun index actif : lancer « uv run python -m scripts.setup ».")
     return version
 
 

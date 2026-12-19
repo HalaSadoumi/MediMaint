@@ -6,6 +6,8 @@ $env:PYTHONUTF8 = "1"
 $py = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $py)) { uv sync }
 if (-not (Test-Path "data\index_active.json")) { & $py -m scripts.setup }
+else { & $py -m scripts.ingest }      # ne fait rien si l'index est a jour
+if ($LASTEXITCODE -ne 0) { throw "Index indisponible : fermer l'autre instance de MediMaint, puis relancer." }
 $services = @(
     @("-m", "medimaint.mcp_server"),
     @("-m", "uvicorn", "medimaint.api:app", "--port", "8010", "--log-level", "warning"),

@@ -45,7 +45,7 @@ class VisualAnalysis(Strict):
 
 
 class ClaimCheck(Strict):
-    claim: str
+    number: int
     supported: bool
 
 

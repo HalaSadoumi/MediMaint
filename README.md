@@ -16,7 +16,7 @@ uv run python -m scripts.setup       # secrets, corpus réel, base et index (15 
 .\start.ps1                          # MCP + API + interface
 ```
 
-L'interface s'ouvre sur http://127.0.0.1:8502. Trois comptes fictifs partagent le mot de passe `DEMO_PASSWORD` du fichier `.env` :
+L'interface s'ouvre sur http://127.0.0.1:8010 (servie par l'API, sans dépendance externe). Trois comptes fictifs partagent le mot de passe `DEMO_PASSWORD` du fichier `.env` :
 
 | Compte | Accès |
 |---|---|
@@ -25,6 +25,16 @@ L'interface s'ouvre sur http://127.0.0.1:8502. Trois comptes fictifs partagent l
 | `leila` | responsable : tout, plus les corrigés formateurs et la supervision |
 
 Si PowerShell bloque le script : `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+
+## L'interface
+
+| Page | Contenu |
+|---|---|
+| Assistant | question, photo glissée ou collée, étapes de l'agent affichées en direct, réponse tamponnée (Sourcé, À préciser, Abstention, Refusé), tiroir des sources, bon de travail à approuver |
+| Parc | équipements de votre périmètre, tickets ouverts et incidents FDA comparables |
+| Bibliothèque | documents accessibles, lecture page par page, lien vers l'original |
+| Journal | vos échanges, chiffrés et effacés après 30 jours |
+| Supervision | responsables : latences, issues, versions actives, accès refusés |
 
 ## Données : rien n'est inventé
 
@@ -40,7 +50,7 @@ Les PDF et les photos ne sont pas versionnés : `corpus.download` les récupère
 ## Architecture
 
 ```text
-Streamlit / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
+Interface web / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
                                                          |-- RAG : Qdrant (texte + images) -> RRF -> reranker
                                                          |-- VLM Qwen 3.8 27B via Groq
                                                          `-- client MCP -> serveur MCP (droits revérifiés)
@@ -51,7 +61,7 @@ Streamlit / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
 | `medimaint/agent/graph.py` | workflow, budgets, vérification des preuves, pause pour approbation |
 | `medimaint/rag/` | extraction et OCR, encodeurs, index versionné, recherche |
 | `medimaint/mcp_server.py` | `get_equipment_history`, `get_open_tickets`, `create_ticket` |
-| `medimaint/api.py`, `frontend/` | API et interface |
+| `medimaint/api.py`, `web/` | API et interface web (HTML, CSS, JavaScript sans framework) |
 | `prompts/` | prompts versionnés |
 | `corpus/`, `training/`, `evaluation/` | sources, adaptation du reranker, 150 scénarios |
 | `medimaint/whatsapp.py` | client WhatsApp facultatif ([mise en route](docs/4_whatsapp.md)) |

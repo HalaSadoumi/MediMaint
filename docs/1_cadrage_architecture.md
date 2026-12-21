@@ -20,6 +20,7 @@
 | BGE-M3 | multilingual-e5-small | BGE-M3 pèse 2,3 Go |
 | PostgreSQL, MinIO, Qdrant serveur | SQLite, fichiers, Qdrant embarqué par défaut | même code ; les services sont activés par Docker Compose |
 | GPU de 24 Go | aucun | l'inférence est distante |
+| Streamlit | interface web sur mesure servie par FastAPI | progression réelle des étapes de l'agent (flux SSE), tiroir des sources, aucune dépendance externe ; une seule origine, protégée par une politique CSP stricte |
 
 Conséquence importante : les questions, photos et extraits sont envoyés à Groq. N'utiliser aucune donnée de patient.
 

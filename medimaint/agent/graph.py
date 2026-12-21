@@ -458,21 +458,30 @@ def run_versions() -> dict:
             "reranker": encoders.reranker_version(), "index": index.state().get("active"), **prompts.versions()}
 
 
-def _result(state: dict, run_id: str) -> dict:
-    return {"run_id": run_id, "response": state.get("response"), "awaiting_approval": bool(state.get("__interrupt__")),
+def _result(state: dict, run_id: str, awaiting: bool | None = None) -> dict:
+    awaiting = bool(state.get("__interrupt__")) if awaiting is None else awaiting
+    return {"run_id": run_id, "response": state.get("response"), "awaiting_approval": awaiting,
             "ticket": state.get("ticket"), "equipment_type": state.get("equipment_type"),
             "history": state.get("history"), "open_tickets": state.get("open_tickets"), "disclaimer": DISCLAIMER,
-            "metrics": {k: state.get(k, 0) for k in ("llm_calls", "mcp_calls", "tokens")}}
+            "metrics": {k: state.get(k, 0) for k in ("llm_calls", "mcp_calls", "tokens")}
+            | {"seconds": round(time.time() - state.get("started", time.time()), 1)}}
 
 
-def ask(run_id: str, username: str, question: str, equipment_id: str | None = None,
-        photo_key: str | None = None) -> dict:
+def ask_events(run_id: str, username: str, question: str, equipment_id: str | None = None,
+               photo_key: str | None = None):
+    """Exécute le graphe en publiant chaque étape terminée, puis le résultat."""
     started, error, state = time.time(), None, {}
     config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25}
+    inputs = {"run_id": run_id, "username": username, "question": question, "equipment_id": equipment_id,
+              "photo_key": photo_key, "started": started}
     try:
-        state = get_graph().invoke({"run_id": run_id, "username": username, "question": question,
-                                    "equipment_id": equipment_id, "photo_key": photo_key, "started": started}, config)
-        return _result(state, run_id)
+        for update in get_graph().stream(inputs, config, stream_mode="updates"):
+            for node in update:
+                if not node.startswith("__"):
+                    yield {"type": "step", "node": node}
+        snapshot = get_graph().get_state(config)
+        state = snapshot.values
+        yield {"type": "result", "result": _result(state, run_id, awaiting=bool(snapshot.next))}
     except Exception as exc:
         error = type(exc).__name__
         raise
@@ -483,6 +492,12 @@ def ask(run_id: str, username: str, question: str, equipment_id: str | None = No
                          llm_calls=state.get("llm_calls", 0), mcp_calls=state.get("mcp_calls", 0),
                          tokens=state.get("tokens", 0), has_photo=int(bool(photo_key)), versions=run_versions()))
             db.commit()
+
+
+def ask(run_id: str, username: str, question: str, equipment_id: str | None = None,
+        photo_key: str | None = None) -> dict:
+    events = list(ask_events(run_id, username, question, equipment_id, photo_key))
+    return events[-1]["result"]
 
 
 def decide(run_id: str, username: str, decision: dict) -> dict:

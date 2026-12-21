@@ -79,6 +79,7 @@ def main() -> None:
     encoders.release()
     index.client().close()          # libère l'index : l'application reste utilisable
 
+    s.models_dir.mkdir(parents=True, exist_ok=True)
     tok = AutoTokenizer.from_pretrained(s.reranker_base)
     model = AutoModelForSequenceClassification.from_pretrained(s.reranker_base, dtype=torch.float32)
     model.eval()
@@ -123,6 +124,7 @@ def main() -> None:
         if val["ndcg@5"] > best:
             best = val["ndcg@5"]
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items() if "embeddings" not in k}
+            torch.save(best_state, s.models_dir / "reranker_checkpoint.pt")
     report["train_seconds"] = round(time.time() - started)
     if best_state:
         model.load_state_dict(best_state, strict=False)

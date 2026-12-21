@@ -14,11 +14,13 @@ import uuid
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
@@ -172,9 +174,7 @@ def _save_conversation(user: Principal, result: dict, question: str) -> None:
         db.commit()
 
 
-@app.post("/ask")
-def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
-        photo: Annotated[UploadFile | None, File()] = None) -> dict:
+def _prepare_request(user: Principal, question: str, photo: UploadFile | None) -> tuple[str, str, str | None]:
     s, question = get_settings(), question.strip()
     if not 3 <= len(question) <= s.max_question_chars:
         raise HTTPException(422, f"La question doit contenir de 3 à {s.max_question_chars} caractères.")
@@ -187,6 +187,13 @@ def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated
     if photo is not None:
         data = prepare_photo(photo.file.read(s.max_image_bytes + 1))
         photo_key = get_store().put(f"photos/{run_id}.bin", encrypt(data))
+    return question, run_id, photo_key
+
+
+@app.post("/ask")
+def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
+        photo: Annotated[UploadFile | None, File()] = None) -> dict:
+    question, run_id, photo_key = _prepare_request(user, question, photo)
     try:
         result = graph.ask(run_id, user.username, question, equipment_id or None, photo_key)
     except index.IndexUnavailable as exc:
@@ -196,6 +203,28 @@ def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated
         raise HTTPException(500, "Le traitement a échoué. Réessayez ou prévenez le responsable.") from exc
     _save_conversation(user, result, question)
     return result
+
+
+@app.post("/ask/stream")
+def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
+               photo: Annotated[UploadFile | None, File()] = None) -> StreamingResponse:
+    """Même traitement que /ask, publié étape par étape (Server-Sent Events)."""
+    question, run_id, photo_key = _prepare_request(user, question, photo)
+
+    def events():
+        try:
+            for event in graph.ask_events(run_id, user.username, question, equipment_id or None, photo_key):
+                if event["type"] == "result":
+                    _save_conversation(user, event["result"], question)
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except index.IndexUnavailable as exc:
+            yield f"data: {json.dumps({'type': 'error', 'detail': str(exc)}, ensure_ascii=False)}\n\n"
+        except Exception as exc:  # noqa: BLE001 (la réponse HTTP est déjà commencée)
+            log.error("run %s : %s", run_id, type(exc).__name__)
+            detail = "Le traitement a échoué. Réessayez ou prévenez le responsable."
+            yield f"data: {json.dumps({'type': 'error', 'detail': detail}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 class Decision(BaseModel):
@@ -292,6 +321,16 @@ def document_page(document_id: str, page: int, user: UserDep) -> Response:
         return Response(pdf[page - 1].get_pixmap(dpi=100).tobytes("jpeg"), media_type="image/jpeg")
 
 
+@app.get("/documents/{document_id}/elements/{element_id}/image")
+def element_image(document_id: str, element_id: str, user: UserDep) -> Response:
+    _document(document_id, user)
+    with session() as db:
+        e = db.scalar(select(Element).where(Element.document_id == document_id, Element.element_id == element_id))
+    if e is None or not e.image_key:
+        raise HTTPException(404, "Aucune image pour cet élément.")
+    return Response(get_store().get(e.image_key), media_type="image/jpeg")
+
+
 @app.get("/documents/{document_id}/elements/{element_id}")
 def document_element(document_id: str, element_id: str, user: UserDep) -> dict:
     doc = _document(document_id, user)
@@ -301,6 +340,13 @@ def document_element(document_id: str, element_id: str, user: UserDep) -> dict:
         raise HTTPException(404, "Élément inexistant.")
     return {"title": e.title, "text": e.text, "page": e.page, "kind": e.kind, "document_title": doc.title,
             "publisher": doc.publisher, "licence": doc.licence, "url": doc.url, "has_image": bool(e.image_key)}
+
+
+@app.get("/me")
+def me(user: UserDep) -> dict:
+    with session() as db:
+        row = db.get(User, user.username)
+    return {"username": user.username, "full_name": row.full_name, "role": user.role, "groups": user.groups}
 
 
 # --------------------------------------------------------------------- supervision
@@ -326,3 +372,26 @@ def stats(_: Annotated[Principal, Depends(manager)]) -> dict:
             "versions": graph.run_versions(),
             "denied": [{"at": e.at.isoformat(), "user": e.username, "action": e.action, "target": e.target}
                        for e in refused]}
+
+
+# ------------------------------------------------------------------ interface web
+WEB = Path(__file__).resolve().parents[1] / "web"
+CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy", CSP)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
+
+
+@app.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    return RedirectResponse("/app/")
+
+
+app.mount("/app", StaticFiles(directory=WEB, html=True), name="web")

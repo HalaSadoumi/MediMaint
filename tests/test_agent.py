@@ -161,3 +161,13 @@ def test_locked_index_gives_a_clear_message(api, monkeypatch):
     monkeypatch.setattr(retriever.MultimodalRetriever, "_get_relevant_documents", locked)
     response = api.post("/ask", data={"question": Q}, headers=api.login("amina"))
     assert response.status_code == 503 and response.json()["detail"] == "Index verrouillé."
+
+
+def test_streaming_reports_real_steps_then_result(api):
+    import json
+    with api.stream("POST", "/ask/stream", data={"question": Q}, headers=api.login("amina")) as response:
+        events = [json.loads(line[5:]) for line in response.iter_lines() if line.startswith("data:")]
+    steps = [e["node"] for e in events if e["type"] == "step"]
+    assert steps[:3] == ["check_access", "analyze", "retrieve"] and "verify" in steps
+    assert events[-1]["type"] == "result" and events[-1]["result"]["response"]["status"] == "answered"
+    assert len(api.get("/conversations", headers=api.login("amina")).json()) == 1

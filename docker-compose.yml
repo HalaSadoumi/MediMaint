@@ -1,4 +1,4 @@
-# Déploiement complet : PostgreSQL, MinIO, Qdrant, MCP, API, interface, MLflow.
+# Déploiement complet : PostgreSQL, MinIO, Qdrant, MCP, API et interface web (port 8010), MLflow.
 # Prévoir 12 Go de RAM au moins. Sur un PC de 8 Go, utiliser start.ps1 (stockage local, sans Docker).
 x-app: &app
   build: .
@@ -63,12 +63,6 @@ services:
     volumes: [data:/app/data, models:/models, "./models:/app/models:ro"]
     depends_on:
       mcp: {condition: service_started}
-
-  ui:
-    <<: *app
-    command: streamlit run frontend/app.py --server.address 0.0.0.0
-    ports: ["127.0.0.1:8502:8502"]
-    depends_on: [api]
 
   whatsapp:
     <<: *app

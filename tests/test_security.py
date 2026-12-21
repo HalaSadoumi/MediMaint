@@ -121,3 +121,10 @@ def test_equipment_name_is_removed_from_search_query():
     q = strip_equipment("Le répartiteur de débit fuit, que faire ?", "flow_splitter")
     assert q == "Le appareil fuit, que faire ?"
     assert wants_figure("Où se trouve le bouton ?") and not wants_figure("Le bouton ne répond pas")
+
+
+def test_web_interface_is_served_with_strict_headers(api):
+    page = api.get("/app/")
+    assert page.status_code == 200 and "app.js" in page.text
+    assert "script-src 'self'" in page.headers["content-security-policy"]
+    assert api.get("/").headers.get("location", "").endswith("/app/") or api.get("/").status_code == 200

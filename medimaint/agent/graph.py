@@ -17,7 +17,7 @@ from medimaint import llm, mcp_client, prompts
 from medimaint.config import get_settings
 from medimaint.db import Equipment, Run, User, audit, session
 from medimaint.rag import encoders, index
-from medimaint.rag.query import detect_brand, detect_types, fold
+from medimaint.rag.query import detect_brand, detect_types, fold, wants_figure
 from medimaint.rag.retriever import MultimodalRetriever
 from medimaint.schemas import (
     AssistantResponse,
@@ -293,6 +293,12 @@ def verify(state: AgentState) -> dict:
                 "feedback": "CORRECTION DEMANDÉE : ta réponse précédente ne citait aucun extrait fourni. Cite les "
                             "identifiants exacts, ou abstiens-toi."}
     keys = {(c["document_id"], c["element_id"]) for c in citations}
+    figures = [d["element_id"] for d in state["docs"] if d["element_id"].startswith("figure_")]
+    if (state["attempts"] < 2 and figures and wants_figure(state["question"])
+            and not any(k[1].startswith("figure_") for k in keys)):
+        return {"draft": draft, "verified": False,
+                "feedback": "CORRECTION DEMANDÉE : l'utilisateur demande une figure ou un schéma. Cite l'extrait "
+                            "figure_… qui le montre (" + ", ".join(figures[:3]) + "), ou indique qu'aucun ne convient."}
     cited = [d for d in state["docs"] if (d["document_id"], d["element_id"]) in keys]
     notes = list(state["notes"])
     if not all_valid:

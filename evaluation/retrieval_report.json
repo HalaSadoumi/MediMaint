@@ -1,6 +1,6 @@
 {
  "index": "ede1f12dea",
- "tuned": "base:mmarco-mMiniLMv2-L12-H384-v1",
+ "tuned": "tuned:reranker-20261221-1520",
  "systems": {
   "texte seul, sans reranker": {
    "texte": {
@@ -41,6 +41,34 @@
     "recall@5": 0.8824,
     "ndcg@5": 0.6983,
     "mrr@10": 0.8529,
+    "n": 17
+   }
+  },
+  "texte + image, reranker adapté": {
+   "texte": {
+    "recall@5": 0.95,
+    "ndcg@5": 0.7292,
+    "mrr@10": 0.8592,
+    "n": 40
+   },
+   "image": {
+    "recall@5": 0.8824,
+    "ndcg@5": 0.6983,
+    "mrr@10": 0.8529,
+    "n": 17
+   }
+  },
+  "texte seul, reranker adapté": {
+   "texte": {
+    "recall@5": 0.975,
+    "ndcg@5": 0.7337,
+    "mrr@10": 0.86,
+    "n": 40
+   },
+   "image": {
+    "recall@5": 0.8235,
+    "ndcg@5": 0.693,
+    "mrr@10": 0.8235,
     "n": 17
    }
   }

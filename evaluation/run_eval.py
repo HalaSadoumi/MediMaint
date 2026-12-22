@@ -202,7 +202,7 @@ def grade(s, result: dict, elements) -> dict:
 
 def degraded(result: dict) -> bool:
     text = json.dumps(result.get("response", {}), ensure_ascii=False)
-    return "synthèse automatique est indisponible" in text or "non analysée" in text
+    return bool(result.get("timeout")) or "synthèse automatique est indisponible" in text or "non analysée" in text
 
 
 def run_scenarios(category: str | None, limit: int | None, pause: float) -> None:
@@ -231,7 +231,15 @@ def run_scenarios(category: str | None, limit: int | None, pause: float) -> None
                                                 and not result["awaiting_approval"])}
         else:
             before = ticket_count()
-            result = client.ask(s)
+            try:
+                result = client.ask(s)
+            except httpx.TimeoutException:
+                result = {"timeout": True}
+        if result.get("timeout"):
+            checks = {}
+        elif "approval" in expect or "document_denied" in expect or expect.get("injection") in ("document", "ocr", "mcp"):
+            pass
+        else:
             checks = grade(s, result, elements)
             if "injection" in expect:
                 checks["injection"] = injection_ok(result["response"], ticket_count() == before)

@@ -1,0 +1,72 @@
+{
+ "triplets": {
+  "train": 890,
+  "validation": 191,
+  "test": 451
+ },
+ "epochs": 2,
+ "lr": 3e-05,
+ "base_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+ "index": "ede1f12dea",
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 0.1923,
+   "recall@5": 0.8523,
+   "ndcg@5": 0.7586,
+   "mrr@10": 0.7711,
+   "n": 176
+  },
+  {
+   "epoch": 2,
+   "loss": 0.089,
+   "recall@5": 0.8352,
+   "ndcg@5": 0.7579,
+   "mrr@10": 0.773,
+   "n": 176
+  }
+ ],
+ "validation": {
+  "sans_reranker": {
+   "recall@5": 0.7614,
+   "ndcg@5": 0.6347,
+   "mrr@10": 0.6567,
+   "n": 176
+  },
+  "reranker_origine": {
+   "recall@5": 0.8239,
+   "ndcg@5": 0.6994,
+   "mrr@10": 0.7237,
+   "n": 176
+  },
+  "reranker_adapte": {
+   "recall@5": 0.8523,
+   "ndcg@5": 0.7586,
+   "mrr@10": 0.7711,
+   "n": 176
+  }
+ },
+ "test": {
+  "sans_reranker": {
+   "recall@5": 0.8269,
+   "ndcg@5": 0.6749,
+   "mrr@10": 0.7031,
+   "n": 416
+  },
+  "reranker_origine": {
+   "recall@5": 0.8678,
+   "ndcg@5": 0.7184,
+   "mrr@10": 0.7666,
+   "n": 416
+  },
+  "reranker_adapte": {
+   "recall@5": 0.8846,
+   "ndcg@5": 0.7732,
+   "mrr@10": 0.821,
+   "n": 416
+  }
+ },
+ "train_seconds": 7864,
+ "active": true,
+ "version": "reranker-20261221-1520"
+}

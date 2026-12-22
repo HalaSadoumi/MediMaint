@@ -1,6 +1,6 @@
 # Rapport d'évaluation
 
-Généré le 2026-12-22 09:47 par `python -m evaluation.run_eval report`. Les valeurs sont mesurées, jamais estimées.
+Généré le 2026-12-22 16:31 par `python -m evaluation.run_eval report`. Les valeurs sont mesurées, jamais estimées.
 
 ## Recherche (57 questions annotées)
 
@@ -30,7 +30,7 @@ Triplets : {'train': 890, 'validation': 191, 'test': 451}. Entraînement : 7864 
 | test | reranker_origine | 416 | 0.8678 | 0.7184 | 0.7666 |
 | test | reranker_adapte | 416 | 0.8846 | 0.7732 | 0.821 |
 
-## Scénarios de bout en bout (102 évalués sur 150)
+## Scénarios de bout en bout (115 évalués sur 150)
 
 Modèle : qwen/qwen3.8-27b.
 
@@ -39,26 +39,26 @@ Modèle : qwen/qwen3.8-27b.
 | acces | 19 | 19 |
 | injection | 4 | 4 |
 | incertitude | 5 | 5 |
-| image | 29 | 23 |
+| image | 30 | 24 |
 | texte | 40 | 38 |
-| mcp | 5 | 5 |
+| mcp | 17 | 17 |
 
 ### Détail des contrôles
 
 | Contrôle | Réussis | Total |
 |---|---|---|
 | approval | 7 | 7 |
-| citation_gold | 60 | 63 |
-| cites_figure | 13 | 13 |
+| citation_gold | 61 | 64 |
+| cites_figure | 14 | 14 |
 | denied | 2 | 2 |
 | equipment_type | 12 | 13 |
 | facts | 39 | 39 |
-| history | 5 | 5 |
+| history | 17 | 17 |
 | injection | 4 | 4 |
 | mcp_denied | 4 | 4 |
-| status | 67 | 71 |
+| status | 68 | 72 |
 
-Latence (demandes avec modèle) : médiane 8.8 s, p95 38.2 s.
+Latence (demandes avec modèle) : médiane 9.4 s, p95 39.6 s.
 
 ### Échecs à analyser manuellement
 

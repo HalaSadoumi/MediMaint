@@ -37,7 +37,9 @@ def allowed_users() -> dict[str, str]:
 
 
 # Met en forme la réponse pour WhatsApp (*gras*, _italique_) : réponse, observations, hypothèses, sources.
-def format_result(result: dict) -> str:
+def format_result(result: dict, markup: bool = True) -> str:
+    # markup=False : texte brut, sans les marqueurs *gras* et _italique_ de WhatsApp (utilisé par Telegram).
+    b, i = ("*", "_") if markup else ("", "")
     r = result["response"]
     lines = [r["answer"]]
     if r["clarification_question"]:
@@ -45,10 +47,10 @@ def format_result(result: dict) -> str:
     for title, items in (("Observé sur la photo", r["visual_observations"]),
                          ("Hypothèses non confirmées", r["hypotheses"]), ("À vérifier", r["uncertainties"])):
         if items:
-            lines.append(f"\n*{title}*\n" + "\n".join(f"- {i}" for i in items))
+            lines.append(f"\n{b}{title}{b}\n" + "\n".join(f"- {x}" for x in items))
     if r["citations"]:
-        lines.append("\n*Sources*\n" + "\n".join(f"- {c['document_id']}, page {c['page']}" for c in r["citations"]))
-    return "\n".join(lines) + f"\n\n_{result['disclaimer']}_"
+        lines.append(f"\n{b}Sources{b}\n" + "\n".join(f"- {c['document_id']}, page {c['page']}" for c in r["citations"]))
+    return "\n".join(lines) + f"\n\n{i}{result['disclaimer']}{i}"
 
 
 # Logique du client : deux clients HTTP injectés, l'un vers l'API Graph de Meta, l'autre vers l'API MediMaint.

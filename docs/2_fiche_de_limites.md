@@ -19,6 +19,10 @@
 - **Historique** : les rapports FDA portent sur des appareils comparables, pas sur le vôtre. Ils sont déclaratifs et n'établissent ni cause ni fréquence.
 - **Vérification automatique** : elle est faite par un modèle et peut se tromper. Ouvrir la page citée.
 - **Modèle distant** : qwen3.8-27b est en « preview » chez Groq et peut être retiré. Le nom se change dans `.env`.
+- **Temps de réponse** : médiane d'environ 9 s, mais les questions sur une figure ou une photo prennent 30 à 40 s (95ᵉ centile ≈ 38 s, objectif 30 s non tenu). Cause principale mesurée : la limite gratuite de Groq (8 000 tokens par minute) impose des attentes entre les appels.
+- **Quota du fournisseur** : avec la clé gratuite, le modèle de réponse est limité à 200 000 tokens par jour, soit environ 40 à 50 questions avec figures ; au-delà, l'assistant passe en mode dégradé (passages listés, sans rédaction). Un usage réel demande un palier payant.
+- **Figures** : le modèle cite parfois le texte plutôt que la figure demandée ; une reprise est alors demandée automatiquement, sans garantie de succès.
+- **Abstentions prudentes** : il arrive que l'assistant s'abstienne alors que l'information existe dans le corpus (préférable à une réponse inventée, mais à signaler).
 - **Évaluation** : questions annotées par une seule source, à faire relire par un technicien biomédical. La stratégie de recherche a été mise au point sur ces mêmes questions, donc les scores de recherche sont optimistes.
 
 ## Conditions d'utilisation

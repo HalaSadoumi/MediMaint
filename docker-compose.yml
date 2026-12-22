@@ -75,6 +75,14 @@ services:
     depends_on:
       mcp: {condition: service_started}
 
+  # Bot Telegram : « docker compose --profile telegram up ». Aucun port publié (long polling sortant).
+  telegram:
+    <<: *app
+    command: python -m medimaint.telegram
+    volumes: [data:/app/data]
+    profiles: [telegram]
+    depends_on: [api]
+
   # Client WhatsApp : démarré seulement avec « docker compose --profile whatsapp up ».
   whatsapp:
     <<: *app

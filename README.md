@@ -50,7 +50,7 @@ Les PDF et les photos ne sont pas versionnés : `corpus.download` les récupère
 ## Architecture
 
 ```text
-Interface web / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
+Web / Telegram / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
                                                          |-- RAG : Qdrant (texte + images) -> RRF -> reranker
                                                          |-- VLM Qwen 3.8 27B via Groq
                                                          `-- client MCP -> serveur MCP (droits revérifiés)
@@ -64,8 +64,9 @@ Interface web / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
 | `medimaint/api.py`, `web/` | API et interface web (HTML, CSS, JavaScript sans framework) |
 | `prompts/` | prompts versionnés |
 | `corpus/`, `training/`, `evaluation/` | sources, adaptation du reranker, 150 scénarios |
+| `medimaint/telegram.py` | client Telegram facultatif, sans port ouvert ([mise en route](docs/5_telegram.md)) |
 | `medimaint/whatsapp.py` | client WhatsApp facultatif ([mise en route](docs/4_whatsapp.md)) |
-| `docs/` | cadrage, fiche de limites, scénario de soutenance, WhatsApp |
+| `docs/` | cadrage, fiche de limites, scénario de soutenance, WhatsApp, Telegram |
 
 ## Évaluer et adapter
 
@@ -85,7 +86,7 @@ Les résultats mesurés sont dans [evaluation/RAPPORT.md](evaluation/RAPPORT.md)
 
 ## Déploiement complet
 
-`docker compose up --build` démarre PostgreSQL, MinIO, Qdrant, le serveur MCP, l'API et l'interface. Prévoir au moins 12 Go de RAM ; sur un PC de 8 Go, utiliser `start.ps1`. Options : `--profile mlops` (MLflow) et `--profile whatsapp`.
+`docker compose up --build` démarre PostgreSQL, MinIO, Qdrant, le serveur MCP, l'API et l'interface. Prévoir au moins 12 Go de RAM ; sur un PC de 8 Go, utiliser `start.ps1`. Options : `--profile mlops` (MLflow), `--profile telegram` et `--profile whatsapp`.
 
 ## Problèmes fréquents
 

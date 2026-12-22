@@ -63,6 +63,14 @@ class Settings(BaseSettings):
     telegram_token: SecretStr = SecretStr("")           # jeton donné par @BotFather
     telegram_users: str = ""                            # liste blanche « identifiant:compte,identifiant:compte »
 
+    # Traçabilité LangSmith (facultative, désactivée par défaut) ; voir docs/7_langsmith.md.
+    # Activée, chaque exécution de l'agent (étapes, appels au modèle, recherche, appels MCP) est envoyée à LangSmith.
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr = SecretStr("")
+    langsmith_project: str = "medimaint"
+    langsmith_endpoint: str = ""                        # vide : serveur par défaut (https://api.smith.langchain.com)
+    langsmith_hide_content: bool = False                # vrai : seules la structure et les durées sont envoyées
+
     # Recherche
     warm_up: bool = True                    # précharge les modèles au démarrage de l'API
     embedding_model: str = "intfloat/multilingual-e5-small"                 # vecteurs texte (FR et EN)
@@ -91,9 +99,39 @@ class Settings(BaseSettings):
         return self.database_url or f"sqlite:///{(self.data_dir / 'medimaint.sqlite3').as_posix()}"
 
 
+def configure_tracing(settings: Settings) -> bool:
+    """Active ou coupe le traçage LangSmith selon la configuration ; renvoie vrai s'il est actif."""
+    import os
+    # LangChain et LangGraph lisent ces variables d'environnement : il suffit de les définir pour que
+    # chaque étape soit tracée automatiquement, sans modifier le reste du code.
+    active = settings.langsmith_tracing and bool(settings.langsmith_api_key.get_secret_value())
+    names = ("LANGSMITH_TRACING", "LANGSMITH_API_KEY", "LANGSMITH_PROJECT", "LANGSMITH_ENDPOINT",
+             "LANGSMITH_HIDE_INPUTS", "LANGSMITH_HIDE_OUTPUTS", "LANGCHAIN_TRACING_V2")
+    for name in names:
+        os.environ.pop(name, None)
+    if active:
+        os.environ["LANGSMITH_TRACING"] = "true"
+        os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key.get_secret_value()
+        os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project
+        if settings.langsmith_endpoint:
+            os.environ["LANGSMITH_ENDPOINT"] = settings.langsmith_endpoint
+        if settings.langsmith_hide_content:
+            os.environ["LANGSMITH_HIDE_INPUTS"] = os.environ["LANGSMITH_HIDE_OUTPUTS"] = "true"
+    else:
+        os.environ["LANGSMITH_TRACING"] = "false"
+    try:
+        # langsmith met en cache la lecture des variables : on vide ce cache pour prendre en compte le changement.
+        from langsmith import utils
+        utils.get_env_var.cache_clear()
+    except (ImportError, AttributeError):
+        pass
+    return active
+
+
 @lru_cache
 def get_settings() -> Settings:
     # Lu une seule fois par processus (lru_cache) ; le dossier de données est créé au besoin.
     settings = Settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
+    configure_tracing(settings)
     return settings

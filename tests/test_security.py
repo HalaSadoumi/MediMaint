@@ -142,3 +142,28 @@ def test_web_interface_is_served_with_strict_headers(api):
     assert page.status_code == 200 and "app.js" in page.text
     assert "script-src 'self'" in page.headers["content-security-policy"]
     assert api.get("/").headers.get("location", "").endswith("/app/") or api.get("/").status_code == 200
+
+
+# Traçage LangSmith : coupé par défaut, activé seulement avec une clé, et jeton d'approbation masqué dans la trace.
+def test_langsmith_tracing_is_opt_in_and_redacts_secrets(monkeypatch):
+    import os
+
+    from medimaint.config import Settings, configure_tracing
+    from medimaint.mcp_client import _trace_inputs
+    assert not configure_tracing(Settings(langsmith_tracing=True, langsmith_api_key="")) and os.environ["LANGSMITH_TRACING"] == "false"
+    assert configure_tracing(Settings(langsmith_tracing=True, langsmith_api_key="cle-de-test", langsmith_hide_content=True))
+    assert os.environ["LANGSMITH_TRACING"] == "true" and os.environ["LANGSMITH_HIDE_INPUTS"] == "true"
+    configure_tracing(Settings(langsmith_tracing=False))
+    assert "LANGSMITH_API_KEY" not in os.environ
+    traced = _trace_inputs({"tool": "create_ticket", "principal": AMINA,
+                            "arguments": {"equipment_id": "CONC-AIRSEP", "approval_token": "secret"}})
+    assert traced["arguments"]["approval_token"] == "***" and traced["user"] == "amina"
+
+
+# Le lien Telegram n'est proposé que si un bot est configuré.
+def test_integrations_hide_telegram_without_token(api, monkeypatch):
+    from pydantic import SecretStr
+
+    from medimaint.config import get_settings
+    monkeypatch.setattr(get_settings(), "telegram_token", SecretStr(""))     # indépendant du .env local
+    assert api.get("/integrations", headers=api.login("amina")).json() == {"telegram": None}

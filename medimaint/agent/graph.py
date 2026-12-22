@@ -521,8 +521,19 @@ def get_graph():
 # --------------------------------------------------------------------- points d'entrée
 # Versions des modèles, du reranker, de l'index et des prompts, enregistrées avec chaque exécution.
 def run_versions() -> dict:
+    s = get_settings()
+    tracing = f"langsmith:{s.langsmith_project}" if s.langsmith_tracing and s.langsmith_api_key.get_secret_value() \
+        else "off"
     return {"vision_model": llm.model_name(True), "text_model": llm.model_name(False),
-            "reranker": encoders.reranker_version(), "index": index.state().get("active"), **prompts.versions()}
+            "reranker": encoders.reranker_version(), "index": index.state().get("active"), "tracing": tracing,
+            **prompts.versions()}
+
+
+def _trace_config(run_id: str, username: str, step: str) -> dict:
+    # Options de traçage transmises à LangGraph : nom, étiquettes et métadonnées visibles dans LangSmith.
+    # L'identifiant run_id relie une trace LangSmith à la ligne correspondante de la table runs (page Supervision).
+    return {"run_name": f"medimaint:{step}", "tags": ["medimaint", step],
+            "metadata": {"medimaint_run_id": run_id, "user": username, **run_versions()}}
 
 
 # Résultat renvoyé à l'API : réponse, attente d'approbation, ticket, historique et métriques de budget.
@@ -539,7 +550,7 @@ def ask_events(run_id: str, username: str, question: str, equipment_id: str | No
                photo_key: str | None = None):
     """Exécute le graphe en publiant chaque étape terminée, puis le résultat."""
     started, error, state = time.time(), None, {}
-    config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25}
+    config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25, **_trace_config(run_id, username, "ask")}
     # (config ci-dessus) thread_id : identifiant de la sauvegarde de cet échange ; recursion_limit borne le nombre d'étapes.
     inputs = {"run_id": run_id, "username": username, "question": question, "equipment_id": equipment_id,
               "photo_key": photo_key, "started": started}
@@ -581,4 +592,6 @@ def decide(run_id: str, username: str, decision: dict) -> dict:
     if not snapshot.next:
         return _result(snapshot.values, run_id)         # déjà traitée : réponse idempotente
     audit(username, f"approval:{decision['action']}", run_id, True)
+    # La reprise après la décision humaine apparaît comme une seconde trace, reliée par le même run_id.
+    config |= _trace_config(run_id, username, f"decision:{decision['action']}")
     return _result(get_graph().invoke(Command(resume=decision), config), run_id)

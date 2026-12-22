@@ -206,6 +206,8 @@ async function boot() {
     state.equipment = equipment;
     state.documents = Object.fromEntries(documents.map((d) => [d.document_id, d]));
     state.documentList = documents;
+    // Lien vers le bot Telegram, s'il est configuré côté serveur ; une erreur ici ne bloque pas l'application.
+    state.telegram = (await api("/integrations").catch(() => ({}))).telegram || null;
   } catch (e) {
     if (state.token) toast(e.message);
     return renderLogin();
@@ -230,6 +232,9 @@ function shell(active, content) {
       h("div", { class: "rail-links" }, pages.map(([key, [label, ico]]) =>
         h("a", { href: `#/${key}`, class: key === active ? "active" : "", "aria-current": key === active ? "page" : null },
           icon(ico), h("span", { text: label })))),
+      // Raccourci vers le bot Telegram (nouvel onglet ou application Telegram), affiché seulement s'il est configuré.
+      state.telegram ? h("a", { class: "rail-telegram", href: state.telegram, target: "_blank", rel: "noopener noreferrer",
+        title: "Continuer la conversation sur Telegram" }, icon("telegram"), h("span", { text: "Telegram" })) : null,
       h("div", { class: "rail-user" },
         h("span", { class: "avatar", text: state.user.username[0].toUpperCase() }),
         h("div", {}, h("b", { text: state.user.full_name }), h("small", { text: state.user.groups.join(" · ") })),
@@ -365,6 +370,9 @@ function pageAssistant(page) {
       h("p", { class: "eyebrow", text: `Bonjour ${state.user.full_name.split(" ")[0]}` }),
       h("h2", {}, "Que se passe-t-il ", h("em", { text: "sur l'appareil" }), " ?"),
       h("p", { class: "lede", text: "Chaque réponse cite la page et la figure du manuel. Rien n'est créé sans votre accord." }),
+      state.telegram ? h("a", { class: "telegram-card", href: state.telegram, target: "_blank", rel: "noopener noreferrer" },
+        icon("telegram", "big"), h("span", {}, h("b", { text: "Sur le terrain ? Continuez sur Telegram" }),
+          h("small", { text: "Même assistant, mêmes droits : photo, question et validation de ticket depuis le téléphone." }))) : null,
       h("div", { class: "examples" }, EXAMPLES.filter(([, id]) => !id || typeOf(id)).map(([q, id]) =>
         h("button", { class: "example", onclick: () => { text.value = q; equipmentId = id; paintChip(); text.focus(); } },
           icon(id ? typeOf(id).type : "chat"), h("span", { text: q }))))));

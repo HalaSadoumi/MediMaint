@@ -23,6 +23,8 @@
 - **Quota du fournisseur** : avec la clé gratuite, le modèle de réponse est limité à 200 000 tokens par jour, soit environ 40 à 50 questions avec figures ; au-delà, l'assistant passe en mode dégradé (passages listés, sans rédaction). Un usage réel demande un palier payant.
 - **Figures** : le modèle cite parfois le texte plutôt que la figure demandée ; une reprise est alors demandée automatiquement, sans garantie de succès.
 - **Abstentions prudentes** : il arrive que l'assistant s'abstienne alors que l'information existe dans le corpus (préférable à une réponse inventée, mais à signaler).
+- **Traçage LangSmith** : facultatif. Activé, il envoie questions, extraits, réponses et photos à LangSmith ; `LANGSMITH_HIDE_CONTENT=true` limite l'envoi à la structure et aux durées.
+- **Telegram** : les messages transitent par les serveurs de Telegram (pas de chiffrement de bout en bout pour les bots) ; la modification d'un ticket n'est possible que dans l'interface web.
 - **Évaluation** : questions annotées par une seule source, à faire relire par un technicien biomédical. La stratégie de recherche a été mise au point sur ces mêmes questions, donc les scores de recherche sont optimistes.
 
 ## Conditions d'utilisation

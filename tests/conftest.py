@@ -23,6 +23,7 @@ def environment(tmp_path, monkeypatch):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("WARM_UP", "false")
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")       # les tests n'envoient jamais de trace
     for cached in (get_settings, db._factory, storage.get_store, graph.get_graph):
         cached.cache_clear()
     from scripts.setup import seed_database

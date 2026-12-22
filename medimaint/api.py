@@ -54,6 +54,8 @@ from medimaint.security import (
 from medimaint.storage import get_store
 
 log = logging.getLogger("medimaint.api")
+# L'URL des appels à Telegram contient le jeton du bot : httpx ne doit pas la journaliser.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 # Refuse les images démesurées (protection contre les « bombes de décompression »).
 Image.MAX_IMAGE_PIXELS = 40_000_000
 # Horodatages des échecs de connexion récents, par identifiant (verrouillage après 5 échecs en 5 minutes).
@@ -391,7 +393,34 @@ def me(user: UserDep) -> dict:
 # Point de contrôle sans authentification (Docker, start.ps1) : ne révèle aucune donnée.
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "llm_provider": llm.provider(), "index_ready": bool(index.state().get("active"))}
+    return {"status": "ok", "llm_provider": llm.provider(), "index_ready": bool(index.state().get("active")),
+            "tracing": graph.run_versions()["tracing"]}
+
+
+_telegram_link: dict[str, str] = {}
+
+
+def telegram_link() -> str | None:
+    """Lien t.me du bot, obtenu une fois auprès de Telegram (getMe) puis gardé en mémoire."""
+    token = get_settings().telegram_token.get_secret_value()
+    if not token:
+        return None
+    if token not in _telegram_link:
+        import httpx
+        try:
+            # Le jeton du bot reste côté serveur : seul le nom public du bot est transmis à l'interface.
+            me = httpx.get(f"https://api.telegram.org/bot{token}/getMe", timeout=5).json()
+            if me.get("ok") and me["result"].get("username"):
+                _telegram_link[token] = f"https://t.me/{me['result']['username']}"
+        except (httpx.HTTPError, ValueError):
+            return None             # pas de mise en cache d'un échec : nouvel essai au prochain affichage
+    return _telegram_link.get(token)
+
+
+# Raccourcis vers les autres canaux (lien Telegram affiché dans l'interface s'il est configuré).
+@app.get("/integrations")
+def integrations(user: UserDep) -> dict:
+    return {"telegram": telegram_link()}
 
 
 # Supervision (responsables) : volumes, statuts, latences, consommation et derniers accès refusés.

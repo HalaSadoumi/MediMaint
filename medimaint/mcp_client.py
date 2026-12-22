@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 
+from langsmith import traceable
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
@@ -32,6 +33,19 @@ async def _call(tool: str, arguments: dict, token: str, timeout: float):
             return await client.call_tool(tool, arguments)
 
 
+def _trace_inputs(inputs: dict) -> dict:
+    # Ce qui est envoyé à LangSmith pour un appel MCP : le jeton d'approbation est masqué,
+    # et seule l'identité (compte, rôle) de l'utilisateur est conservée.
+    arguments = dict(inputs.get("arguments") or {})
+    if "approval_token" in arguments:
+        arguments["approval_token"] = "***"
+    principal = inputs.get("principal")
+    return {"tool": inputs.get("tool"), "arguments": arguments,
+            "user": getattr(principal, "username", None), "role": getattr(principal, "role", None)}
+
+
+# Chaque appel MCP apparaît comme une étape « outil » dans la trace LangSmith (sans effet si le traçage est coupé).
+@traceable(run_type="tool", name="mcp_call", process_inputs=_trace_inputs)
 def call_tool(tool: str, arguments: dict, principal: Principal, timeout: float = 15):
     # Appelle un outil MCP au nom de l'utilisateur et renvoie son résultat décodé.
     if tool not in ALLOWED_TOOLS:

@@ -88,6 +88,16 @@ h1, h2, h3 { font-family: var(--display); letter-spacing: -.01em; margin: 0; }
 .icon-btn:hover { background: rgba(79, 209, 232, .14); }
 
 /* --------------------------------------------------------------------- connexion */
+/* Lien Telegram : dans la barre latérale et sur l'écran d'accueil (couleur bleue de Telegram). */
+.rail-telegram { display: flex; align-items: center; gap: .8rem; padding: .7rem .85rem; border-radius: 12px; text-decoration: none;
+  color: #8fd4ff; font-weight: 600; border: 1px dashed rgba(42, 171, 238, .45); }
+.rail-telegram:hover { background: rgba(42, 171, 238, .14); color: #fff; }
+.telegram-card { display: flex; gap: 1rem; align-items: center; margin-top: 1.4rem; padding: 1rem 1.2rem; border-radius: 16px;
+  text-decoration: none; color: #dfeaf1; background: linear-gradient(90deg, rgba(42, 171, 238, .22), rgba(18, 48, 74, .55));
+  border: 1px solid rgba(42, 171, 238, .5); max-width: 640px; transition: transform .15s; }
+.telegram-card:hover { transform: translateY(-2px); }
+.telegram-card .icon { color: #2aabee; }
+.telegram-card b { display: block; color: #fff; } .telegram-card small { color: #a9c4d6; }
 /* Écran de connexion : dessin animé à gauche, formulaire à droite. */
 .login { display: grid; grid-template-columns: 1.15fr 1fr; min-height: 100vh; }
 .login-art { padding: 3.5rem; display: flex; flex-direction: column; gap: 1.2rem; justify-content: center; }
@@ -380,9 +390,10 @@ body.calm .blueprint-art .draw { stroke-dashoffset: 0; }
   .rail-links { display: flex; flex: 1; justify-content: space-around; }
   .rail-links a { flex-direction: column; gap: .2rem; font-size: .68rem; padding: .4rem; }
   .rail-user { margin: 0; }
+  .rail-telegram { padding: .4rem; border: 0; } .rail-telegram > span:not(.icon) { display: none; }
   .park, .split { grid-template-columns: 1fr; }
   .detail { position: static; max-height: none; }
   .rich { padding-right: 0; } .stamp { position: static; display: inline-block; margin-bottom: .6rem; }
-  .composer { bottom: 5rem; } .hint { display: none; } .send span { display: none; } .send { padding: .7rem .9rem; }
+  .composer { bottom: 5rem; } .hint { display: none; } .send > span:not(.icon) { display: none; } .send { padding: .7rem .9rem; }
   .ecg { display: none; }
 }

@@ -39,6 +39,7 @@ const P = {
   journal: `<path d="M12 6h22a4 4 0 0 1 4 4v32H16a4 4 0 0 1-4-4z"/><path d="M12 38a4 4 0 0 1 4-4h22"/><path d="M19 14h12M19 20h8"/>`,
   pulse: `<path d="M4 26h9l4-10 6 18 5-12 3 4h13"/>`,
   camera: `<path d="M8 16h8l3-5h10l3 5h8v22H8z"/><circle cx="24" cy="26" r="7"/>`,
+  telegram: `<circle cx="24" cy="24" r="19"/><path d="M13 23.5l21-8.5-3.5 18-7-5.5-3.5 4v-6l10.5-8.5"/>`,
   send: `<path d="M8 24L40 8 32 40l-8-12z"/><path d="M24 28l16-20"/>`,
   close: `<path d="M12 12l24 24M36 12L12 36"/>`,
   logout: `<path d="M20 8H10v32h10"/><path d="M22 24h18M33 17l7 7-7 7"/>`,

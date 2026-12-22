@@ -66,7 +66,7 @@ Web / Telegram / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
 | `corpus/`, `training/`, `evaluation/` | sources, adaptation du reranker, 150 scénarios |
 | `medimaint/telegram.py` | client Telegram facultatif, sans port ouvert ([mise en route](docs/5_telegram.md)) |
 | `medimaint/whatsapp.py` | client WhatsApp facultatif ([mise en route](docs/4_whatsapp.md)) |
-| `docs/` | cadrage, fiche de limites, scénario de soutenance, WhatsApp, Telegram |
+| `docs/` | cadrage, fiche de limites, scénario de soutenance, WhatsApp, Telegram, [MCP Inspector](docs/6_mcp_inspector.md), [LangSmith](docs/7_langsmith.md) |
 
 ## Évaluer et adapter
 
@@ -80,7 +80,10 @@ uv run python -m training.train_reranker                  # (*) adaptation sur C
 uv run python -m evaluation.run_eval scenarios --limit 20 # bout en bout, services démarrés
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db  # expériences
 uv run python -m scripts.rollback index                   # (*) version précédente (ou : reranker)
+uv run python -m scripts.mcp_token amina                  # jeton pour tester le serveur MCP avec MCP Inspector
 ```
+
+Traçabilité : chaque demande peut être tracée dans LangSmith (étapes du graphe, appels au modèle, recherche, appels MCP), reliée à la table `runs` par son identifiant ; voir [docs/7_langsmith.md](docs/7_langsmith.md). Désactivé par défaut.
 
 Les résultats mesurés sont dans [evaluation/RAPPORT.md](evaluation/RAPPORT.md). Le palier gratuit de Groq limite fortement le nombre de requêtes par jour : l'évaluation de bout en bout est reprenable et s'étale sur plusieurs jours.
 

@@ -1,3 +1,4 @@
+# Description du projet et de ses dépendances, lue par uv (uv sync installe tout ce qui est listé ici).
 [project]
 name = "medimaint-ai"
 version = "1.0.0"
@@ -5,45 +6,56 @@ description = "MediMaint AI - assistant documentaire multimodal et agentique pou
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    # API web et validation des données
     "fastapi>=0.115",
     "uvicorn>=0.30",
-    "python-multipart>=0.0.9",
+    "python-multipart>=0.0.9",      # réception de formulaires avec fichier (photo)
     "pydantic>=2.8",
-    "pydantic-settings>=2.4",
+    "pydantic-settings>=2.4",       # configuration par variables d'environnement
+    # Base de données (SQLite en local, PostgreSQL dans Docker)
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.2",
+    # Sécurité : jetons JWT et chiffrement
     "pyjwt>=2.9",
     "cryptography>=43",
+    # Utilitaires : HTTP, YAML (prompts), calcul, images
     "httpx>=0.27",
     "pyyaml>=6",
     "numpy>=1.26",
     "pillow>=10",
+    # Lecture des PDF et OCR local
     "pymupdf>=1.24",
     "reportlab>=4.2",
     "rapidocr>=3.0",
     "onnxruntime>=1.18",
+    # Base vectorielle et stockage objet
     "qdrant-client>=1.12",
     "minio>=7.2",
+    # Modèles locaux : encodeurs texte et image, reranker (CPU)
     "torch>=2.5",
     "transformers>=4.45",
     "sentence-transformers>=3.3",
+    # Orchestration LLM : LangChain, LangGraph et sauvegarde de l'état du graphe
     "langchain-core>=0.3",
-    "langchain-openai>=0.3",
+    "langchain-openai>=0.3",        # client compatible OpenAI, utilisé pour Groq
     "langgraph>=0.4",
     "langgraph-checkpoint-sqlite>=2.0",
+    # Protocole MCP (serveur et client)
     "mcp>=1.12,<2",
     "pandas>=2.2",
 ]
 
+# Groupes facultatifs : outils de développement et suivi d'expériences.
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6", "pip-audit>=2.7"]
 mlops = ["mlflow>=2.16"]
 
 [tool.uv]
-package = false
-link-mode = "copy"
+package = false                     # application, pas une bibliothèque à publier
+link-mode = "copy"                  # copie les fichiers (les liens posent problème dans un dossier OneDrive)
 default-groups = ["dev", "mlops"]
 
+# PyTorch en version CPU uniquement : beaucoup plus léger que la version GPU (pas de carte graphique ici).
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
@@ -52,11 +64,13 @@ explicit = true
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
 
+# Configuration des tests.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
 
+# Configuration du linter (vérificateur de style).
 [tool.ruff]
 line-length = 110
 

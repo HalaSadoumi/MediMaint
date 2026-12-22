@@ -12,16 +12,19 @@ from corpus.download import PHOTO_DIR
 NUMBER, SECRET = "212600000001", "secret-de-test"
 
 
+# Client WhatsApp branché sur l'API de test ; les envois vers Meta sont interceptés par un faux transport.
 @pytest.fixture
 def whatsapp(api, monkeypatch):
     from medimaint import whatsapp as module
     from medimaint.config import get_settings
+    # Configuration WhatsApp de test : un numéro autorisé (lié à amina), un secret de signature, un jeton de vérification.
     for name, value in (("WHATSAPP_USERS", f"+{NUMBER}:amina"), ("WHATSAPP_APP_SECRET", SECRET),
                         ("WHATSAPP_VERIFY_TOKEN", "jeton"), ("WHATSAPP_PHONE_NUMBER_ID", "999")):
         monkeypatch.setenv(name, value)
     get_settings.cache_clear()
     sent = []
 
+    # Faux serveur Meta : enregistre les messages envoyés et sert une vraie photo du corpus comme média.
     def meta(request: httpx.Request) -> httpx.Response:
         if request.method == "POST":
             sent.append(json.loads(request.content))
@@ -30,10 +33,12 @@ def whatsapp(api, monkeypatch):
             return httpx.Response(200, json={"url": "https://media.invalid/photo"})
         return httpx.Response(200, content=next(PHOTO_DIR.glob("*.jpg")).read_bytes())
 
+    # Le client parle au faux Meta et à l'API de test.
     client = module.WhatsApp(httpx.Client(base_url="https://meta.invalid/v1/", transport=httpx.MockTransport(meta)), api)
     monkeypatch.setattr(module, "get_client", lambda: client)
     http, counter = TestClient(module.app), iter(range(1000))
 
+    # Simule un webhook Meta correctement signé (ou mal signé si on change `secret`).
     def push(body: dict, sender=NUMBER, secret=SECRET, message_id=None):
         message = {"from": sender, "id": message_id or f"m{next(counter)}", **body}
         raw = json.dumps({"entry": [{"changes": [{"value": {"messages": [message]}}]}]}).encode()
@@ -43,10 +48,12 @@ def whatsapp(api, monkeypatch):
     return push, sent, http
 
 
+# Message texte entrant au format du webhook Meta.
 def text(body):
     return {"type": "text", "text": {"body": body}}
 
 
+# Vérification du webhook, et refus de tout message sans signature HMAC valide.
 def test_webhook_verification_and_signature(whatsapp):
     push, sent, http = whatsapp
     params = {"hub.mode": "subscribe", "hub.verify_token": "jeton", "hub.challenge": "123"}
@@ -56,6 +63,7 @@ def test_webhook_verification_and_signature(whatsapp):
     assert push(text("Bonjour"), sender="33600000000").status_code == 200 and sent == []
 
 
+# Un message renvoyé plusieurs fois par Meta n'est traité qu'une seule fois.
 def test_question_is_answered_once(whatsapp, model):
     push, sent, _ = whatsapp
     for _ in range(2):
@@ -63,6 +71,7 @@ def test_question_is_answered_once(whatsapp, model):
     assert len(sent) == 1 and "page 14" in sent[0]["text"]["body"]
 
 
+# Une photo reçue est téléchargée et transmise à l'assistant.
 def test_photo_is_forwarded(whatsapp, model):
     if not PHOTO_DIR.exists():
         pytest.skip("photos non téléchargées")
@@ -71,6 +80,7 @@ def test_photo_is_forwarded(whatsapp, model):
     assert model.calls[0] == "visual" and "appareil gris" in sent[0]["text"]["body"]
 
 
+# Le ticket n'est créé qu'après un clic sur le bouton « Approuver ».
 def test_ticket_needs_button_press(whatsapp, direct_mcp):
     push, sent, _ = whatsapp
     push(text("CONC-AIRSEP aucun débit, prépare un ticket"))

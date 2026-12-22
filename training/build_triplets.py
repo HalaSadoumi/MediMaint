@@ -25,32 +25,42 @@ from medimaint.rag.query import strip_equipment
 from medimaint.rag.retriever import passage_text, short_title
 
 HERE = Path(__file__).resolve().parent
+# Découpage par type d'équipement : les types de validation et de test ne sont jamais vus à l'entraînement,
+# ce qui mesure la capacité du modèle à se généraliser à de nouveaux appareils.
 SPLITS = {"validation": {"flow_splitter", "haemoglobinometer"},
           "test": {"suction_pump", "pulse_oximeter", "radiant_warmer"}}
+# Tous les groupes : les exemples sont construits sur l'ensemble du corpus, sans restriction d'accès.
 ALL_GROUPS = ("respiratoire", "neonatalogie", "responsables")
+# Gabarits de questions françaises : « symptôme, équipement », « équipement : symptôme »...
 TEMPLATES = ("{t}, {e}", "{e} : {t}", "{t} ({e}) ?")
 
 
+# Ensemble (train, validation ou test) auquel appartient un type d'équipement.
 def split_of(equipment_type: str) -> str:
     return next((name for name, types in SPLITS.items() if equipment_type in types), "train")
 
 
 def main() -> None:
+    # Graine fixe : les mêmes triplets sont produits à chaque exécution (résultats reproductibles).
     rng = random.Random(7)
     french = json.loads((ROOT / "corpus" / "titres_fr.json").read_text(encoding="utf-8"))
     meaning = {title: variants[0] for title, variants in french.items()}       # titres anglais synonymes
     with session() as db:
+        # Sections des modules et des aide-mémoire seulement : ce sont les seuls documents à titres de section exploitables.
         rows = [e for e in db.scalars(select(Element).where(Element.kind == "section").order_by(Element.uid))
                 if e.document_id.startswith(("module_", "aide_")) and len(e.text) >= 60]
     by_uid = {e.uid: e for e in rows}
     triplets, seen = [], set()
     for e in rows:
         title = short_title(e.title)
+        # Seules les sections dont le titre a une traduction française servent de réponse positive.
         if title not in french or not e.element_id.endswith(tuple("0123456789")):
             continue
+        # Autres sections qui répondent aussi à la question (même symptôme, même appareil) : toutes comptent comme bonnes réponses.
         equivalents = [n.uid for n in rows if n.equipment_type == e.equipment_type and n.brand in (None, e.brand)
                        and meaning.get(short_title(n.title)) == meaning[title]]
         name = TYPES[e.equipment_type].name.lower() + (f" {e.brand}" if e.brand else "")
+        # Requêtes : chaque traduction française du titre, plus le titre anglais d'origine.
         queries = [(rng.choice(TEMPLATES).format(t=v, e=name), "fr") for v in french[title]]
         queries.append((f"{title} ({e.equipment_type.replace('_', ' ')}{' ' + e.brand if e.brand else ''})", "en"))
         for n, (query, language) in enumerate(queries):
@@ -58,6 +68,7 @@ def main() -> None:
             named = (len(triplets) + n) % 2 == 0
             if not named:
                 query = strip_equipment(query, e.equipment_type) if language == "fr" else title
+            # Négatifs difficiles : passages proches selon l'index, mais qui ne répondent pas à la question.
             hits = index.search("text", encoders.embed_query(query), ALL_GROUPS,
                                 None if named else e.equipment_type, None, 40, figure=False)
             same, other = [], []
@@ -67,11 +78,13 @@ def main() -> None:
                                   and meaning.get(short_title(n_.title)) == meaning[title]):
                     continue        # hors périmètre, ou réponse également acceptable
                 (same if meaning.get(short_title(n_.title)) == meaning[title] else other).append(n_)
+            # Priorité au même symptôme sur un autre appareil (piège le plus instructif), sinon un autre passage proche.
             negatives = ([rng.choice(same[:4])] if same else []) + ([rng.choice(other[:3])] if other else [])
             if not negatives or (query, e.uid) in seen:
                 continue
             seen.add((query, e.uid))
             negative = negatives[0] if rng.random() < .6 else negatives[-1]
+            # Un triplet = (question, passage positif, passage négatif), avec ses métadonnées.
             triplets.append({"split": split_of(e.equipment_type), "language": language, "named": named, "query": query,
                              "equipment_type": e.equipment_type, "brand": e.brand, "positive_uid": e.uid,
                              "negative_uid": negative.uid, "gold_uids": equivalents,

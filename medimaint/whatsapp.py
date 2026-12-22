@@ -22,7 +22,9 @@ from medimaint.security import issue_access_token
 
 log = logging.getLogger("medimaint.whatsapp")
 logging.getLogger("httpx").setLevel(logging.WARNING)        # pas de numéro ni d'identifiant dans les journaux
+# Longueur maximale d'un message texte WhatsApp (4096 caractères) avec une marge : les réponses longues sont découpées.
 TEXT_LIMIT = 4000
+# Message d'aide renvoyé pour « aide », « bonjour »... ou pour un type de message non pris en charge.
 HELP = ("Posez une question de maintenance ou envoyez une photo avec une légende.\n"
         "Pour l'historique ou un ticket, commencez par l'identifiant de l'équipement, par exemple :\n"
         "CONC-AIRSEP aucun débit, prépare un ticket")
@@ -34,6 +36,7 @@ def allowed_users() -> dict[str, str]:
     return {re.sub(r"\D", "", number): user.strip() for number, user in pairs}
 
 
+# Met en forme la réponse pour WhatsApp (*gras*, _italique_) : réponse, observations, hypothèses, sources.
 def format_result(result: dict) -> str:
     r = result["response"]
     lines = [r["answer"]]
@@ -48,9 +51,12 @@ def format_result(result: dict) -> str:
     return "\n".join(lines) + f"\n\n_{result['disclaimer']}_"
 
 
+# Logique du client : deux clients HTTP injectés, l'un vers l'API Graph de Meta, l'autre vers l'API MediMaint.
+# Les tests remplacent l'API de Meta par un faux transport (tests/test_whatsapp.py).
 class WhatsApp:
     def __init__(self, meta: httpx.Client, api: httpx.Client) -> None:
         self.meta, self.api = meta, api
+        # Identifiants des messages déjà traités (1000 derniers au plus).
         self.seen: OrderedDict[str, None] = OrderedDict()
 
     # ------------------------------------------------------------------- envoi
@@ -60,6 +66,7 @@ class WhatsApp:
         if response.is_error:
             log.error("envoi refusé par Meta : HTTP %s", response.status_code)
 
+    # Envoie un texte, découpé en morceaux de TEXT_LIMIT caractères.
     def text(self, to: str, text: str) -> None:
         for i in range(0, len(text), TEXT_LIMIT):
             self._send(to, {"type": "text", "text": {"body": text[i:i + TEXT_LIMIT], "preview_url": False}})
@@ -68,6 +75,8 @@ class WhatsApp:
         """Le contenu intégral est envoyé d'abord ; l'empreinte du texte affiché est dans le bouton."""
         a = result["response"]["proposed_action"]
         self.text(to, f"*Ticket à valider ({a['equipment_id']})*\nTitre : {a['title']}\n\n{a['description']}")
+        # Boutons interactifs (titre de 20 caractères au plus). L'identifiant du bouton « Approuver » contient
+        # l'empreinte du contenu affiché : l'API refusera l'approbation si le ticket a changé entre-temps.
         buttons = [{"type": "reply", "reply": {"id": f"approve:{result['run_id']}:{a['content_sha256']}",
                                                "title": "Approuver"}},
                    {"type": "reply", "reply": {"id": f"reject:{result['run_id']}", "title": "Rejeter"}}]
@@ -76,6 +85,7 @@ class WhatsApp:
                                                "Pour le modifier, utilisez l'interface web."},
             "action": {"buttons": buttons}}})
 
+    # Transmet à l'utilisateur la réponse de l'API : erreur, réponse de l'assistant ou issue d'une décision.
     def deliver(self, to: str, response: httpx.Response, decision: bool = False) -> None:
         if response.is_error:
             detail = response.json().get("detail")
@@ -93,10 +103,12 @@ class WhatsApp:
             self.ask_approval(to, result)
 
     # --------------------------------------------------------------- réception
+    # Jeton de 5 minutes au nom du compte MediMaint associé à ce numéro : l'API applique ses droits habituels.
     def _headers(self, sender: str) -> dict:
         token = issue_access_token(principal_of(allowed_users()[sender]), minutes=5)
         return {"Authorization": f"Bearer {token}"}
 
+    # Télécharge une photo reçue : Meta donne d'abord une URL temporaire, puis le fichier lui-même.
     def _media(self, media_id: str) -> bytes:
         info = self.meta.get(media_id).raise_for_status().json()
         return self.meta.get(info["url"]).raise_for_status().content
@@ -110,6 +122,7 @@ class WhatsApp:
             self.seen.popitem(last=False)
         return True
 
+    # Point d'entrée d'un message reçu (exécuté en tâche de fond).
     def handle(self, message: dict) -> None:
         sender = message["from"]
         if sender not in allowed_users():
@@ -123,6 +136,7 @@ class WhatsApp:
 
     def _dispatch(self, sender: str, message: dict) -> None:
         kind = message["type"]
+        # Clic sur un bouton : son identifiant contient l'action, l'échange concerné et l'empreinte du contenu.
         if kind == "interactive":
             action, run, *digest = message["interactive"]["button_reply"]["id"].split(":")
             body = {"action": action} | ({"content_sha256": digest[0]} if digest else {})
@@ -138,6 +152,7 @@ class WhatsApp:
             return
         data = {"question": text or "Identifie cet équipement et indique les vérifications documentées utiles."}
         known = {e["id"] for e in self.api.get("/equipment", headers=self._headers(sender)).raise_for_status().json()}
+        # Si le message commence par un identifiant d'équipement connu (ex. CONC-AIRSEP), il sert de contexte.
         first, _, rest = text.partition(" ")
         if first.upper() in known and rest.strip():
             data = {"question": rest.strip(), "equipment_id": first.upper()}
@@ -145,6 +160,7 @@ class WhatsApp:
         self.deliver(sender, self.api.post("/ask", data=data, files=files, headers=self._headers(sender)))
 
 
+# Client unique, créé au premier message.
 @lru_cache
 def get_client() -> WhatsApp:
     s = get_settings()
@@ -153,6 +169,7 @@ def get_client() -> WhatsApp:
     return WhatsApp(meta, httpx.Client(base_url=s.api_url, timeout=120))
 
 
+# Pas de documentation publique : ce service est exposé sur Internet.
 app = FastAPI(title="MediMaint WhatsApp", docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -170,6 +187,8 @@ def verify(request: Request) -> Response:
 async def receive(request: Request, tasks: BackgroundTasks) -> dict:
     """Refuse tout message dont la signature HMAC n'a pas été produite avec le secret de l'application Meta."""
     raw, secret = await request.body(), get_settings().whatsapp_app_secret.get_secret_value()
+    # Meta signe le corps exact de la requête avec le secret de l'application : on recalcule et on compare
+    # en temps constant. Un message forgé par un tiers est refusé.
     signature = request.headers.get("x-hub-signature-256", "")
     expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
     if not secret or not hmac.compare_digest(signature.encode(), expected.encode()):

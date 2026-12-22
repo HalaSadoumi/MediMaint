@@ -19,10 +19,13 @@ from medimaint.rag.query import strip_equipment, wants_figure
 
 @lru_cache
 def _french_titles() -> dict[str, list[str]]:
+    # Traductions françaises des titres de section anglais (ex. « no flow » -> « absence de débit »).
+    # Elles aident une question en français à retrouver un manuel en anglais.
     return json.loads((ROOT / "corpus" / "titres_fr.json").read_text(encoding="utf-8"))
 
 
 def short_title(title: str) -> str:
+    # Dernier niveau du titre, sans numéro, en minuscules : « CORRECTIVE > 2. NO FLOW » -> « no flow ».
     return re.sub(r"^\d+\.? ", "", title.split(" > ")[-1]).strip().lower()
 
 
@@ -38,6 +41,9 @@ def passage_text(e: Element, with_equipment: bool = False, with_french: bool = T
 
 def rrf(rankings: list[list[str]], weights: list[float] | None = None, k: int = 60) -> list[tuple[str, float]]:
     """Reciprocal Rank Fusion pondérée."""
+    # Chaque liste donne à un élément le score poids / (k + rang) ; les scores s'additionnent d'une liste à l'autre.
+    # On fusionne ainsi des recherches dont les scores ne sont pas comparables (e5, CLIP...) en n'utilisant que
+    # les rangs. k=60 est la valeur habituelle : elle atténue l'écart entre le 1er et le 2e rang.
     scores: dict[str, float] = {}
     for ranking, weight in zip(rankings, weights or [1.0] * len(rankings), strict=True):
         for rank, uid in enumerate(ranking, 1):
@@ -47,33 +53,39 @@ def rrf(rankings: list[list[str]], weights: list[float] | None = None, k: int = 
 
 class MultimodalRetriever(BaseRetriever):
     """Recherche limitée aux groupes autorisés de l'utilisateur."""
-    groups: tuple[str, ...]
-    equipment_type: str | None = None
-    brand: str | None = None
-    photo: bytes | None = None
-    use_visual: bool = True
-    top_k: int = 5
+    # Composant LangChain standard : l'agent l'appelle avec retriever.invoke(question).
+    groups: tuple[str, ...]                 # groupes d'accès de l'utilisateur
+    equipment_type: str | None = None       # filtre sur le type d'appareil, si connu
+    brand: str | None = None                # filtre sur la marque, si connue
+    photo: bytes | None = None              # photo envoyée par l'utilisateur, recherchée par similarité d'image
+    use_visual: bool = True                 # active la recherche CLIP dans les figures
+    top_k: int = 5                          # nombre d'extraits renvoyés
 
     def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun | None = None
                                 ) -> list[LCDocument]:
         s = get_settings()
         figure_first = wants_figure(query)
+        # Le type d'appareil est déjà un filtre : on retire son nom pour que la recherche porte sur le symptôme.
         if self.equipment_type:
             query = strip_equipment(query, self.equipment_type)
         scope = (self.groups, self.equipment_type, self.brand)
         vector = encoders.embed_query(query)
 
+        # Recherche texte avec les filtres communs ; ne garde que les identifiants, dans l'ordre.
         def text(limit: int, **kw) -> list[str]:
             return [u for u, _ in index.search("text", vector, *scope, limit, **kw)]
 
         # Une recherche par langue : sinon les passages français masquent les manuels anglais.
         rankings = [text(s.top_k_search, language="en", figure=False), text(8, language="fr", figure=False),
                     text(6, figure=True)]
+        # Poids de chaque liste dans la fusion ; les figures comptent davantage si on en demande une.
         weights = [1.0, 0.8, 1.2 if figure_first else 0.5]
         if self.use_visual:
+            # Recherche texte -> image : la question est projetée dans l'espace CLIP.
             rankings.append([u for u, _ in index.search("image", encoders.embed_visual_query(query), *scope, 6)])
             weights.append(0.4)       # CLIP seul distingue mal deux schémas du même appareil
             if self.photo:
+                # Recherche image -> image : figures qui ressemblent à la photo de l'utilisateur.
                 import io
 
                 from PIL import Image
@@ -88,12 +100,14 @@ class MultimodalRetriever(BaseRetriever):
                       if u in rows and set(rows[u].groups) & set(self.groups)]
         if not candidates:
             return []
+        # Le reranker relit chaque paire (question, passage) et reclasse la liste fusionnée.
         if encoders.reranker_version() != "none":
             passages = [passage_text(e, with_equipment=not self.equipment_type) for e, _ in candidates]
             scores = encoders.rerank_scores(query, passages)
             candidates = sorted(((e, sc) for (e, _), sc in zip(candidates, scores, strict=True)), key=lambda c: -c[1])
         order = {u: i for i, (u, _) in enumerate(fused)}
         candidates = self._balance(candidates, figure_first, order)
+        # Conversion en documents LangChain ; les métadonnées servent aux citations et à l'affichage.
         return [LCDocument(page_content=e.text, metadata={
             "uid": e.uid, "document_id": e.document_id, "version": e.version, "page": e.page,
             "element_id": e.element_id, "kind": e.kind, "title": e.title, "equipment_type": e.equipment_type,
@@ -110,5 +124,6 @@ class MultimodalRetriever(BaseRetriever):
             figures.sort(key=lambda c: (self.brand is not None and c[0].brand != self.brand, order[c[0].uid]))
             quota = min(2, len(figures))
             return figures[:quota] + others[:self.top_k - quota]
+        # Question sans demande visuelle : au plus une figure, pour laisser la place au texte.
         keep = {id(c) for c in figures[:1]}
         return [c for c in ranked if c[0].kind != "figure" or id(c) in keep][:self.top_k]

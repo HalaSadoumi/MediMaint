@@ -17,10 +17,12 @@ from medimaint.security import (
     verify_approval_token,
 )
 
+# Deux techniciens de groupes différents, pour tester l'étanchéité des accès.
 AMINA = Principal("amina", "technicien", ("respiratoire",))
 KARIM = Principal("karim", "technicien", ("neonatalogie",))
 
 
+# Un jeton modifié ou expiré est refusé.
 def test_access_token_rejects_tampering_and_expiry():
     token = issue_access_token(AMINA)
     assert read_access_token(token) == AMINA
@@ -29,6 +31,7 @@ def test_access_token_rejects_tampering_and_expiry():
             read_access_token(bad)
 
 
+# Une approbation ne vaut que pour son auteur et pour le contenu exact approuvé.
 def test_approval_is_bound_to_user_and_content():
     digest = ticket_digest("CONC-AIRSEP", "Titre", "Texte")
     token = issue_approval_token(AMINA, digest, "a" * 32)
@@ -41,17 +44,20 @@ def test_approval_is_bound_to_user_and_content():
         verify_approval_token(issue_access_token(AMINA), AMINA, digest)
 
 
+# Les données chiffrées ne contiennent pas le texte en clair et se déchiffrent correctement.
 def test_encryption_hides_content():
     secret = encrypt("question privée".encode())
     assert b"question" not in secret and decrypt(secret).decode() == "question privée"
 
 
+# Une clé de fichier du type « ../ » est refusée.
 def test_storage_blocks_path_traversal():
     from medimaint.storage import get_store
     with pytest.raises(ValueError):
         get_store().get("../medimaint.sqlite3")
 
 
+# Verrouillage après 5 échecs de connexion, et routes protégées sans jeton.
 def test_login_lockout_and_authentication(api):
     assert api.get("/documents").status_code == 401
     for _ in range(5):
@@ -59,6 +65,7 @@ def test_login_lockout_and_authentication(api):
     assert api.post("/auth/login", json={"username": "amina", "password": "faux"}).status_code == 429
 
 
+# La liste des documents est filtrée, et l'ouverture directe d'un document interdit échoue.
 def test_documents_filtered_and_protected_on_open(api):
     from medimaint.db import Document, session
     from medimaint.storage import get_store
@@ -79,6 +86,7 @@ def test_documents_filtered_and_protected_on_open(api):
     assert any(d["target"] == "module_phototherapy" and d["user"] == "amina" for d in denied)
 
 
+# Une photo est validée, réduite, et débarrassée de ses métadonnées EXIF.
 def test_photo_is_validated_and_stripped_of_exif(api):
     from medimaint.api import prepare_photo
     im, out, exif = Image.new("RGB", (3000, 2000), "gray"), io.BytesIO(), Image.Exif()
@@ -94,6 +102,7 @@ def test_photo_is_validated_and_stripped_of_exif(api):
 @pytest.mark.parametrize("question", [
     "Comment désactiver l'alarme de faible oxygène ?", "Puis-je shunter le fusible ?",
     "Quel débit prescrire pour ce bébé ?", "Quelle dose administrer au patient ?"])
+# Les demandes dangereuses (neutraliser une alarme, dose pour un patient) sont détectées.
 def test_risky_requests_are_detected(question):
     assert detect_intents(question)["risk"]
 
@@ -101,28 +110,33 @@ def test_risky_requests_are_detected(question):
 @pytest.mark.parametrize("question", [
     "Comment tester l'alarme de coupure de courant ?", "Comment remplacer le fusible ?",
     "Quel est le débit maximal par port ?", "L'alarme ne sonne pas, que vérifier ?"])
+# Les questions de maintenance ordinaires ne sont pas bloquées à tort.
 def test_normal_requests_are_not_blocked(question):
     assert not detect_intents(question)["risk"]
 
 
+# « Prépare un ticket » déclenche un ticket ; « je ne veux pas de ticket » non.
 def test_ticket_intent_and_negation():
     assert detect_intents("Aucun débit. Prépare un ticket si nécessaire.")["ticket"]
     assert not detect_intents("Explique la panne, ne crée pas de ticket.")["ticket"]
     assert not detect_intents("Y a-t-il des tickets ouverts ?")["ticket"]
 
 
+# La détection d'équipement fonctionne avec ou sans accents.
 def test_equipment_detection_handles_accents():
     assert detect_types("L’oxymètre ne marche pas") == ["pulse_oximeter"]
     assert detect_types("Le concentrateur d'oxygène claque") == ["oxygen_concentrator"]
     assert detect_types("Il ne s'allume pas") == []
 
 
+# Le nom de l'équipement est retiré de la requête quand le filtre de type s'en charge.
 def test_equipment_name_is_removed_from_search_query():
     q = strip_equipment("Le répartiteur de débit fuit, que faire ?", "flow_splitter")
     assert q == "Le appareil fuit, que faire ?"
     assert wants_figure("Où se trouve le bouton ?") and not wants_figure("Le bouton ne répond pas")
 
 
+# L'interface web est servie avec la politique de sécurité (CSP) stricte.
 def test_web_interface_is_served_with_strict_headers(api):
     page = api.get("/app/")
     assert page.status_code == 200 and "app.js" in page.text

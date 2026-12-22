@@ -14,6 +14,7 @@ from cryptography.fernet import Fernet
 from medimaint.config import ROOT, get_settings
 
 
+# Crée ou complète le fichier .env : chaque secret manquant est généré au hasard, les valeurs existantes sont gardées.
 def ensure_env() -> None:
     path = ROOT / ".env"
     text = path.read_text(encoding="utf-8") if path.exists() else (ROOT / ".env.example").read_text(encoding="utf-8")
@@ -23,14 +24,17 @@ def ensure_env() -> None:
                        ("DEMO_PASSWORD", lambda: secrets.token_urlsafe(9)),
                        ("WHATSAPP_VERIFY_TOKEN", lambda: secrets.token_urlsafe(24)),
                        ("MINIO_SECRET_KEY", lambda: secrets.token_urlsafe(24))):
+        # Variable absente ou vide : on la remplit (ligne « NOM= » existante) ou on l'ajoute à la fin.
         if not re.search(rf"^{name}=.+$", text, re.MULTILINE):
             line = f"{name}={make()}"
             text = re.sub(rf"^{name}=$", line, text, flags=re.MULTILINE) if re.search(rf"^{name}=$", text, re.MULTILINE) \
                 else f"{text.rstrip()}\n{line}\n"
     path.write_text(text, encoding="utf-8")
+    # Force la relecture de la configuration avec les nouveaux secrets.
     get_settings.cache_clear()
 
 
+# Remplit la base : comptes de démonstration fictifs, inventaire fictif et rapports FDA réels.
 def seed_database() -> None:
     from corpus.download import FDA_FILE
     from corpus.equipment import ASSETS, NEONATALOGIE, RESPIRATOIRE, RESPONSABLES, TYPES
@@ -38,6 +42,8 @@ def seed_database() -> None:
     from medimaint.security import MANAGER, hash_password
 
     password = get_settings().demo_password.get_secret_value()
+    # Trois profils pour montrer le contrôle d'accès : une technicienne respiratoire, un technicien
+    # néonatalogie et une responsable qui voit tout.
     users = [("amina", "Technicienne respiratoire (fictive)", "technicien", [RESPIRATOIRE]),
              ("karim", "Technicien néonatalogie (fictif)", "technicien", [NEONATALOGIE]),
              ("leila", "Responsable maintenance (fictive)", MANAGER, [RESPIRATOIRE, NEONATALOGIE, RESPONSABLES])]
@@ -49,6 +55,7 @@ def seed_database() -> None:
             t = TYPES[a["type"]]
             db.merge(Equipment(id=a["id"], equipment_type=t.id, brand=a["brand"], family=t.family, group=t.group,
                                name=f"{t.name}{' ' + a['brand'] if a['brand'] else ''}"))
+        # Rapports FDA : textes publics conservés tels quels ; champs manquants remplacés par « non indiqué(e) ».
         for e in json.loads(FDA_FILE.read_text(encoding="utf-8")):
             db.merge(Incident(report_number=e["report_number"], equipment_type=e["equipment_type"], date=e["date"],
                               device_brand=(e["device_brand"] or "non indiquée")[:200],
@@ -57,6 +64,7 @@ def seed_database() -> None:
         db.commit()
 
 
+# Installation complète : secrets, téléchargement du corpus, base de données, puis index.
 def main() -> None:
     if "--skip-env" not in sys.argv:        # en conteneur, les secrets viennent de l'environnement
         ensure_env()

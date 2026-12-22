@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+# Groupes d'accès : chaque document et chaque équipement appartient à un ou plusieurs de ces groupes.
+# « responsables » voit tout, y compris les corrigés réservés aux formateurs.
 RESPIRATOIRE, NEONATALOGIE, RESPONSABLES = "respiratoire", "neonatalogie", "responsables"
 FAMILIES = {RESPIRATOIRE: "Oxygénothérapie et assistance respiratoire",
             NEONATALOGIE: "Néonatalogie et surveillance"}
 
 
+# Description d'un type d'équipement : nom affiché, groupe d'accès, codes FDA, synonymes et marques documentées.
 @dataclass(frozen=True)
 class EquipmentType:
     id: str
@@ -21,11 +24,13 @@ class EquipmentType:
     aliases: tuple[str, ...]        # expressions régulières (texte sans accent, minuscules)
     brands: tuple[str, ...] = ()
 
+    # Nom de la famille d'équipements (service) correspondant au groupe.
     @property
     def family(self) -> str:
         return FAMILIES[self.group]
 
 
+# Les 12 types d'équipement couverts par les modules NEST360 et la spécification OMS.
 TYPES: dict[str, EquipmentType] = {t.id: t for t in [
     EquipmentType("oxygen_concentrator", "Concentrateur d'oxygène", RESPIRATOIRE, ("CAW",),
                   (r"concentrateurs?", r"oxygen concentrators?", r"extracteurs? d.oxygene"),
@@ -63,6 +68,7 @@ _PREFIX = {"oxygen_concentrator": "CONC", "oxygen_cylinder": "BOUT", "flow_split
            "suction_pump": "ASPI", "pulse_oximeter": "OXYM", "temperature_monitor": "TEMP",
            "bilirubinometer": "BILI", "glucometer": "GLUC", "haemoglobinometer": "HEMO",
            "phototherapy": "PHOT", "radiant_warmer": "TABL"}
+# Un équipement fictif par marque documentée (ou « GEN » s'il n'y a pas de marque), ex. CONC-AIRSEP, GLUC-AC-ACTIVE.
 ASSETS: list[dict] = [
     {"id": f"{_PREFIX[t.id]}-{(brand or 'GEN').upper().replace('ACCU-CHEK ', 'AC-').replace(' ', '')}",
      "type": t.id, "brand": brand}

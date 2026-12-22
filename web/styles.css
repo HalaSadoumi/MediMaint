@@ -1,4 +1,6 @@
 /* MediMaint AI · « Atelier biomédical : plan & pouls » */
+/* Variables de thème : couleurs (encre bleu nuit, papier, cyan), statuts (ok, avertissement, erreur), polices. */
+/* Polices système uniquement (Bahnschrift, Segoe, Cascadia) : rien n'est téléchargé depuis Internet. */
 :root {
   --ink: #0b1e2d;
   --ink-2: #12304a;
@@ -21,6 +23,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
+/* Fond « plan technique » : deux halos colorés et une grille de 28 px dessinée en dégradés CSS. */
 body {
   font-family: var(--body);
   color: #dfeaf1;
@@ -35,9 +38,12 @@ body {
 ::selection { background: var(--cyan); color: var(--ink); }
 a { color: inherit; }
 button, input, textarea { font: inherit; color: inherit; }
+/* Contour bien visible pour la navigation au clavier (accessibilité). */
 :focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 8px; }
+/* L'attribut hidden masque toujours l'élément, même si une autre règle lui donne un display. */
 [hidden] { display: none !important; }
 
+/* Pictogrammes SVG : ils prennent la taille et la couleur du texte qui les entoure. */
 .icon { display: inline-flex; width: 1.3em; height: 1.3em; flex: none; }
 .icon svg { width: 100%; height: 100%; }
 .icon.big { width: 2.6rem; height: 2.6rem; }
@@ -45,6 +51,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .tiny { font-size: .7rem; opacity: .6; }
 .fine { font-size: .82rem; color: var(--muted); line-height: 1.5; }
 .lede { font-size: 1.08rem; line-height: 1.6; color: #b9cad6; max-width: 62ch; }
+/* Petit sur-titre en capitales espacées, au-dessus des titres et des blocs. */
 .eyebrow { font-family: var(--display); font-size: .74rem; letter-spacing: .16em; text-transform: uppercase;
   color: var(--cyan); margin: 0 0 .5rem; }
 code { font-family: var(--mono); font-size: .78em; padding: .12em .45em; border-radius: 6px;
@@ -54,6 +61,7 @@ code { font-family: var(--mono); font-size: .78em; padding: .12em .45em; border-
 h1, h2, h3 { font-family: var(--display); letter-spacing: -.01em; margin: 0; }
 
 /* ---------------------------------------------------------------- cartes papier */
+/* Cartes : coins arrondis et ombre ; .paper leur donne l'aspect d'une feuille de papier crème. */
 .card { border-radius: var(--radius); box-shadow: var(--shadow); }
 .paper {
   background: linear-gradient(180deg, #fbf8f1, var(--paper));
@@ -65,6 +73,7 @@ h1, h2, h3 { font-family: var(--display); letter-spacing: -.01em; margin: 0; }
 .paper code { background: #e3eef0; color: #0e6474; }
 
 /* -------------------------------------------------------------------- boutons */
+/* Boutons : contour par défaut, .primary plein (bleu nuit), .ghost sans bordure. */
 .btn { display: inline-flex; align-items: center; gap: .5rem; justify-content: center; padding: .7rem 1.1rem;
   border-radius: 12px; border: 1.5px solid currentColor; background: transparent; cursor: pointer; font-weight: 600;
   text-decoration: none; transition: transform .15s, background .15s; }
@@ -79,6 +88,7 @@ h1, h2, h3 { font-family: var(--display); letter-spacing: -.01em; margin: 0; }
 .icon-btn:hover { background: rgba(79, 209, 232, .14); }
 
 /* --------------------------------------------------------------------- connexion */
+/* Écran de connexion : dessin animé à gauche, formulaire à droite. */
 .login { display: grid; grid-template-columns: 1.15fr 1fr; min-height: 100vh; }
 .login-art { padding: 3.5rem; display: flex; flex-direction: column; gap: 1.2rem; justify-content: center; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-family: var(--display); font-size: 1.25rem;
@@ -88,6 +98,7 @@ h1, h2, h3 { font-family: var(--display); letter-spacing: -.01em; margin: 0; }
 .brand.big { font-size: 2rem; }
 .blueprint-art { color: var(--cyan); max-width: 440px; width: 100%; }
 .blueprint-art svg { width: 100%; overflow: visible; }
+/* Effet de tracé progressif : le trait est décalé de toute sa longueur, puis ramené à 0 par l'animation « draw ». */
 .blueprint-art .draw { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: draw 2.4s ease forwards; }
 .blueprint-art .d2 { animation-delay: .5s; } .blueprint-art .d3 { animation-delay: 1s; } .blueprint-art .d4 { animation-delay: 1.4s; }
 .bp-label { font-family: var(--mono); font-size: 11px; fill: #8fdbe9; stroke: none; }
@@ -109,7 +120,9 @@ input:focus, textarea:focus { border-color: #0f7b8f; outline: none; box-shadow: 
   background: var(--ink); color: var(--cyan); font-family: var(--display); font-weight: 700; }
 
 /* ---------------------------------------------------------------------- squelette */
+/* Squelette de l'application : barre latérale fixe de 240 px + zone de contenu. */
 .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+/* Barre latérale : reste visible au défilement, fond semi-transparent flouté. */
 .rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2rem; padding: 1.6rem 1.1rem;
   background: rgba(5, 16, 25, .72); backdrop-filter: blur(10px); border-right: 1px solid var(--line); }
 .rail-links { display: grid; gap: .3rem; }
@@ -125,11 +138,13 @@ input:focus, textarea:focus { border-color: #0f7b8f; outline: none; box-shadow: 
 .topbar h1 { font-size: 1.6rem; color: #fff; }
 .ecg { flex: 1; height: 40px; max-width: 520px; margin-left: auto; opacity: .75; }
 .ecg svg { width: 100%; height: 100%; }
+/* Tracé ECG de l'en-tête : défile en continu ; plus rapide et rouge pendant un traitement (classe busy). */
 .ecg path { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-dasharray: 360; animation: ecg 3.2s linear infinite; }
 body.busy .ecg path { stroke: var(--bad); animation-duration: .9s; }
 body.busy .ecg { opacity: 1; }
 
 /* ---------------------------------------------------------------------- assistant */
+/* Page Assistant : fil de conversation au centre, zone de saisie collée en bas. */
 .page-assistant { display: flex; flex-direction: column; min-height: calc(100vh - 7rem); position: relative; }
 .thread { flex: 1; display: grid; gap: 1.1rem; align-content: start; max-width: 940px; width: 100%; margin: 0 auto; padding-bottom: 1.5rem; }
 .welcome { padding: 2.5rem 0 1rem; }
@@ -142,6 +157,7 @@ body.busy .ecg { opacity: 1; }
 .example .icon { color: var(--cyan); width: 1.8rem; height: 1.8rem; }
 .example:hover { border-color: var(--cyan); transform: translateY(-2px); }
 
+/* Bulle de question (alignée à droite, comme dans une messagerie). */
 .q-card { justify-self: end; max-width: min(640px, 92%); padding: 1rem 1.2rem; border-radius: 18px 18px 4px 18px;
   background: var(--ink-2); border: 1px solid rgba(79, 209, 232, .3); animation: rise .3s ease; }
 .q-card p { margin: .3rem 0 0; line-height: 1.5; color: #fff; }
@@ -152,6 +168,7 @@ body.busy .ecg { opacity: 1; }
 .tag.ok { background: rgba(31, 169, 113, .16); color: var(--ok); } .tag.warn { background: rgba(232, 147, 42, .16); color: var(--warn); }
 .tag.bad { background: rgba(226, 81, 63, .16); color: var(--bad); } .tag.mute { background: rgba(123, 135, 148, .2); color: #a3afb9; }
 
+/* Suivi de progression : pastilles d'étapes (live = en cours, done = terminée) et barre de balayage. */
 .progress { padding: 1.2rem 1.4rem; background: rgba(11, 30, 45, .9); border: 1px solid var(--line); position: relative; overflow: hidden; }
 .progress-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; color: #fff; }
 .progress.failed { border-color: var(--bad); color: var(--bad); }
@@ -166,13 +183,16 @@ body.busy .ecg { opacity: 1; }
 .scan { position: absolute; inset: auto 0 0 0; height: 2px; background: linear-gradient(90deg, transparent, var(--cyan), transparent);
   animation: scan 1.6s linear infinite; }
 
+/* Carte réponse : liseré supérieur de la couleur du statut (variable --tone). */
 .a-card { padding: 1.7rem 1.8rem 1.2rem; animation: rise .35s ease; border-top: 6px solid var(--tone); }
 .tone-ok { --tone: var(--ok); } .tone-warn { --tone: var(--warn); } .tone-mute { --tone: var(--mute); } .tone-bad { --tone: var(--bad); }
+/* Tampon incliné (« Sourcé », « Approuvé »...) qui apparaît avec un effet d'impression. */
 .stamp { position: absolute; top: 1.2rem; right: 1.4rem; transform: rotate(-9deg); font-family: var(--display); font-weight: 700;
   text-transform: uppercase; letter-spacing: .14em; font-size: .9rem; padding: .35rem .8rem; border: 3px double currentColor;
   border-radius: 10px; opacity: .82; animation: stamp .45s cubic-bezier(.2, 1.6, .4, 1) both; mix-blend-mode: multiply; }
 .stamp.ok { color: var(--ok); } .stamp.warn { color: var(--warn); } .stamp.mute { color: var(--mute); } .stamp.bad { color: var(--bad); }
 .stamp.big { font-size: 1.4rem; top: 1rem; }
+/* Texte de la réponse : marge à droite pour ne pas passer sous le tampon. */
 .rich { line-height: 1.65; font-size: 1.02rem; padding-right: 6rem; }
 .rich p { margin: .35rem 0 .7rem; }
 .rich ol, .rich ul { margin: .3rem 0 .9rem; padding-left: 1.4rem; }
@@ -182,11 +202,13 @@ body.busy .ecg { opacity: 1; }
   background: #fff1de; border-left: 4px solid var(--warn); }
 .ask-back p { margin: 0; font-weight: 600; }
 .ask-back .icon { color: var(--warn); }
+/* Blocs « Vu sur la photo », « Hypothèses », « À vérifier », disposés en colonnes adaptatives. */
 .facets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .7rem; margin: .6rem 0; }
 .facet { padding: .8rem 1rem; border-radius: 14px; background: #fff; border: 1px solid #e6dfd1; }
 .facet h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .12em; margin-bottom: .35rem; }
 .facet ul { margin: 0; padding-left: 1.1rem; font-size: .9rem; line-height: 1.5; }
 .facet.seen h3 { color: #0f7b8f; } .facet.maybe h3 { color: var(--violet); } .facet.check h3 { color: #b8651a; }
+/* Puces de citation cliquables ; liseré violet pour une figure, bleu pour un texte. */
 .citations { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #d4cab6; }
 .citations > .eyebrow { width: 100%; }
 .citations { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -200,6 +222,7 @@ body.busy .ecg { opacity: 1; }
   font-family: var(--mono); font-size: .74rem; color: #7d8a93; }
 .a-foot .disclaimer { flex-basis: 100%; font-family: var(--body); font-style: italic; }
 
+/* Frise chronologique des incidents FDA. */
 .incidents { margin-top: 1rem; border-radius: 14px; background: #f1ece1; padding: .8rem 1rem; }
 .incidents summary { cursor: pointer; display: flex; gap: .5rem; align-items: center; font-weight: 600; }
 .timeline { list-style: none; margin: .8rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid #cdbfa6; display: grid; gap: .8rem; }
@@ -208,6 +231,7 @@ body.busy .ecg { opacity: 1; }
   background: var(--bad); box-shadow: 0 0 0 3px #f1ece1; }
 .timeline small { color: var(--muted); } .timeline p { margin: .2rem 0 0; font-size: .86rem; line-height: 1.5; color: #44515b; }
 
+/* Bon de travail : fond ligné façon formulaire papier, bordure pointillée (vert plein une fois approuvé). */
 .work-order { margin-top: 1.2rem; padding: 1.3rem 1.4rem; border-radius: 16px; position: relative; display: grid; gap: .4rem;
   background: repeating-linear-gradient(0deg, #fffdf6 0 30px, #efe7d4 30px 31px); border: 2px dashed #c8b895; }
 .work-order label { font-weight: 600; font-size: .85rem; margin-top: .4rem; }
@@ -216,6 +240,7 @@ body.busy .ecg { opacity: 1; }
 .wo-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .4rem; }
 .work-order.sealed { border-style: solid; border-color: var(--ok); }
 
+/* Zone de saisie : reste visible en bas de l'écran pendant le défilement. */
 .composer { position: sticky; bottom: 1rem; max-width: 940px; width: 100%; margin: 0 auto; padding: .8rem 1rem; z-index: 5; }
 .composer-top { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
 .hint { font-size: .74rem; color: #8a959d; margin-left: auto; }
@@ -230,11 +255,13 @@ body.busy .ecg { opacity: 1; }
 .preview { position: relative; display: inline-block; margin-top: .6rem; }
 .preview img { height: 90px; border-radius: 12px; display: block; }
 .preview .icon-btn { position: absolute; top: -10px; right: -10px; width: 1.8rem; height: 1.8rem; background: var(--ink); color: #fff; border-radius: 50%; }
+/* Voile affiché pendant le glisser-déposer d'une photo. */
 .drop-veil { position: fixed; inset: 0; display: none; place-content: center; justify-items: center; gap: 1rem; z-index: 20;
   background: rgba(11, 30, 45, .85); border: 3px dashed var(--cyan); color: var(--cyan); font-family: var(--display); font-size: 1.6rem; }
 .dropping .drop-veil { display: grid; }
 
 /* ------------------------------------------------------------------ fenêtres */
+/* Fenêtres : choix d'équipement (.picker) et tiroir des sources (.drawer) qui glisse depuis la droite. */
 dialog { border: 0; padding: 0; color: var(--text); }
 dialog::backdrop { background: rgba(4, 12, 20, .66); backdrop-filter: blur(3px); }
 .picker { width: min(900px, 94vw); max-height: 88vh; border-radius: 22px; padding: 1.6rem; background: var(--paper); }
@@ -262,6 +289,7 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .pager { display: flex; gap: .6rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------- parc et bibliothèque */
+/* Page Parc : grille des équipements + panneau de détail collant à droite. */
 .park { display: grid; grid-template-columns: 1fr minmax(300px, 400px); gap: 1.5rem; align-items: start; }
 .park section { margin-bottom: 1.6rem; }
 .park .asset { background: rgba(18, 48, 74, .6); color: #dfeaf1; border-color: var(--line); }
@@ -276,6 +304,7 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .tickets small { color: var(--muted); display: block; } .tickets p { margin: .3rem 0 0; font-size: .86rem; }
 .library-head { display: flex; gap: 1.5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.4rem; }
 .library-head input { min-width: 300px; }
+/* Bibliothèque : documents présentés comme des livres, avec une tranche colorée selon le type. */
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
 .book { display: grid; gap: .35rem; justify-items: start; text-align: left; padding: 1.1rem 1.1rem 1.1rem 1.4rem; min-height: 170px;
   border-radius: 6px 16px 16px 6px; cursor: pointer; border: 0; background: linear-gradient(90deg, #d9d0bd 0 8px, #fbf8f1 8px);
@@ -290,6 +319,7 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .book.sp-cification-technique { background: linear-gradient(90deg, var(--bad) 0 8px, #fbf8f1 8px); }
 
 /* ---------------------------------------------------------- journal, supervision */
+/* Journal : une ligne dépliable par conversation. */
 .journal { display: grid; gap: .6rem; max-width: 980px; }
 .entry { border-radius: 14px; background: rgba(18, 48, 74, .55); border: 1px solid var(--line); }
 .entry summary { display: flex; gap: .8rem; align-items: center; padding: .9rem 1.1rem; cursor: pointer; list-style: none; }
@@ -297,6 +327,7 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .entry .a-card { margin: 0 .6rem .6rem; }
 .dot { width: .65rem; height: .65rem; border-radius: 50%; flex: none; }
 .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); } .dot.mute { background: var(--mute); }
+/* Supervision : tuiles de chiffres clés, barres par statut, versions et accès refusés. */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 1.4rem; }
 .tile { padding: 1.1rem 1.2rem; background: rgba(18, 48, 74, .7); border: 1px solid var(--line); display: grid; gap: .2rem; }
 .tile small { color: #8fa6b5; text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; }
@@ -315,6 +346,7 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .denied { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; font-size: .84rem; }
 .denied li { display: flex; gap: .7rem; padding: .45rem .6rem; border-radius: 8px; background: #fff; border-left: 3px solid var(--bad); }
 
+/* Message temporaire en bas à droite. */
 .toast { position: fixed; right: 1.4rem; bottom: 1.4rem; z-index: 50; display: flex; gap: .6rem; align-items: center; max-width: 420px;
   padding: .9rem 1.1rem; border-radius: 14px; background: var(--paper); color: var(--text); box-shadow: var(--shadow);
   border-left: 5px solid var(--bad); animation: rise .3s ease; transition: opacity .5s, transform .5s; }
@@ -332,10 +364,13 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 @keyframes blink { 50% { opacity: .4; } }
 body.calm *, body.calm *::before { animation: none !important; transition: none !important; }
 body.calm .blueprint-art .draw { stroke-dashoffset: 0; }
+/* Si l'utilisateur a demandé moins d'animations dans son système, elles sont toutes coupées. */
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; }
   .blueprint-art .draw { stroke-dashoffset: 0; } }
 
 /* -------------------------------------------------------------------- mobile */
+/* Écrans étroits (téléphone) : une seule colonne, navigation déplacée en barre du bas, */
+/* texte du bouton Envoyer masqué, tampon replacé au-dessus du texte. */
 @media (max-width: 900px) {
   .login { grid-template-columns: 1fr; } .login-art { padding: 2rem 1.4rem 0; } .blueprint-art { max-width: 260px; }
   .shell { grid-template-columns: 1fr; padding-bottom: 4.5rem; }

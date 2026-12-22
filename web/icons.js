@@ -1,4 +1,6 @@
 // Pictogrammes au trait (viewBox 0 0 48 48, couleur héritée). Contenu statique et fiable.
+// Tracés SVG des pictogrammes : un par type d'équipement (mêmes identifiants que le serveur), puis les icônes d'interface.
+// Ce texte est écrit dans le code (aucune donnée reçue), d'où l'usage sans risque de innerHTML plus bas.
 const P = {
   oxygen_concentrator: `<rect x="12" y="6" width="24" height="34" rx="4"/><circle cx="24" cy="17" r="5"/>
     <path d="M24 14v3l2 2"/><path d="M17 28h14M17 32h14"/><circle cx="16" cy="43" r="2"/><circle cx="32" cy="43" r="2"/>
@@ -47,6 +49,8 @@ const P = {
   warning: `<path d="M24 6l20 36H4z"/><path d="M24 18v12M24 35v1"/>`,
 };
 
+// Crée un pictogramme. aria-hidden : il est décoratif, les lecteurs d'écran l'ignorent.
+// Un nom inconnu affiche l'icône « document » par défaut.
 export function icon(name, cls = "") {
   const span = document.createElement("span");
   span.className = `icon ${cls}`;
@@ -56,6 +60,7 @@ export function icon(name, cls = "") {
   return span;
 }
 
+// Noms français des types d'équipement, pour l'affichage.
 export const TYPE_NAMES = {
   oxygen_concentrator: "Concentrateur d'oxygène", oxygen_cylinder: "Bouteille d'oxygène",
   flow_splitter: "Répartiteur de débit", bcpap: "CPAP à bulles", suction_pump: "Aspirateur de mucosités",

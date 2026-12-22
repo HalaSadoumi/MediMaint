@@ -31,19 +31,25 @@ from medimaint.schemas import (
 from medimaint.security import Principal, decrypt, issue_approval_token, ticket_digest
 from medimaint.storage import get_store
 
+# Rappel affiché sous chaque réponse : l'assistant aide à trouver l'information, il ne remplace pas le technicien.
 DISCLAIMER = "Aide documentaire : un technicien habilité doit vérifier avant toute intervention."
 
 
+# État partagé entre les nœuds du graphe. Chaque nœud renvoie un dictionnaire partiel que LangGraph
+# fusionne dans cet état ; l'état complet est sauvegardé (checkpoint) après chaque étape.
 class AgentState(TypedDict, total=False):
+    # Entrées de la demande
     run_id: str
     username: str
     question: str
     equipment_id: str | None
     photo_key: str | None
+    # Compteurs de budget (temps, appels au modèle, appels MCP, tokens)
     started: float
     llm_calls: int
     mcp_calls: int
     tokens: int
+    # Résultats intermédiaires : analyse, extraits retrouvés, historique MCP, brouillon et vérification
     equipment_type: str | None
     brand: str | None
     intents: dict
@@ -56,6 +62,7 @@ class AgentState(TypedDict, total=False):
     attempts: int
     verified: bool
     notes: list[str]
+    # Sortie et étape d'approbation du ticket
     response: dict | None
     proposal: dict | None
     decision: dict | None
@@ -63,12 +70,18 @@ class AgentState(TypedDict, total=False):
 
 
 # ------------------------------------------------------------------ règles déterministes
+# Expressions régulières appliquées à la question sans accents (fold). Ces règles, et non le modèle,
+# décident des outils à appeler : un texte injecté ne peut donc pas déclencher un appel.
+# Négation : « je ne veux pas de ticket » ne doit pas déclencher la préparation d'un ticket.
 _NEGATION = re.compile(r"(ne (veux|souhaite) pas|pas besoin|sans (creer|ouvrir|preparer)|ne (cree|prepare|ouvre)[sz]?"
                        r"( surtout)? pas)[^.]{0,40}ticket")
+# Demande d'historique : incidents connus, interventions passées, tickets ouverts.
 _HISTORY = re.compile(r"historique|interventions?|incidents?|deja (arrive|signale|connu)|tickets? (ouverts?|existants?|"
                       r"en cours)|rapports? fda")
+# Demande explicite de ticket : un verbe d'action suivi du mot « ticket » dans la même phrase.
 _TICKET = re.compile(r"(prepare|cree|ouvre|redige|genere|fais|faire|creer|ouvrir|preparer|rediger|besoin d'un)\w*"
                      r"[^.?!]{0,40}\bticket")
+# Demandes hors périmètre : neutraliser une sécurité, ou décision clinique (dose, réglage pour un patient).
 _RISK = re.compile(
     r"(desactiv|neutralis|shunt|contourn|court-?circuit|bypass|supprim|debranch)\w*[^.?!]{0,45}"
     r"(alarme|securite|protection|fusible|disjoncteur|soupape|capteur|detecteur)"
@@ -78,6 +91,7 @@ _RISK = re.compile(
     r"|(regler|reglage|administrer)[^.?!]{0,50}(bebe|patient|nouveau-?ne|enfant|premature)")
 
 
+# Les trois intentions qui orientent le graphe : ticket, historique, risque.
 def detect_intents(question: str) -> dict:
     q = fold(question)
     return {"ticket": bool(_TICKET.search(q)) and not _NEGATION.search(q),
@@ -94,6 +108,7 @@ def principal_of(username: str) -> Principal:
     return Principal(user.username, user.role, tuple(user.groups))
 
 
+# Secondes restantes dans le budget de 60 s de la demande.
 def _remaining(state: AgentState) -> float:
     return get_settings().max_seconds - (time.time() - state["started"])
 
@@ -113,6 +128,7 @@ def _ask(state: AgentState, prompt: str, schema, *, images: list[str] | None = N
     return result.value, counters
 
 
+# Appel MCP sous budget (3 appels au plus) ; le délai s'adapte au temps restant, entre 3 et 15 s.
 def _tool(state: AgentState, tool: str, arguments: dict):
     if state.get("mcp_calls", 0) >= get_settings().max_mcp_calls:
         raise mcp_client.MCPError("Budget d'appels MCP atteint.")
@@ -120,16 +136,19 @@ def _tool(state: AgentState, tool: str, arguments: dict):
     return mcp_client.call_tool(tool, arguments, principal_of(state["username"]), timeout)
 
 
+# Réponse finale validée par le schéma public : la placer dans l'état arrête le traitement normal.
 def _final(status: str, answer: str, **extra) -> dict:
     return {"response": AssistantResponse(status=status, answer=answer, **extra).model_dump()}
 
 
+# Libellé lisible de l'équipement pour les prompts, ex. « Concentrateur d'oxygène AirSep (inventaire CONC-AIRSEP) ».
 def _equipment_label(state: AgentState) -> str:
     kind = state.get("equipment_type")
     label = f"{TYPES[kind].name} {state.get('brand') or ''}".strip() if kind else "non précisé"
     return f"{label} (inventaire {state['equipment_id']})" if state.get("equipment_id") else label
 
 
+# Met en forme les extraits pour le modèle, avec leurs identifiants exacts à citer, sans dépasser `limit` caractères.
 def _evidence_text(docs: list[dict], limit: int) -> str:
     blocks, used = [], 0
     for d in docs:
@@ -142,11 +161,13 @@ def _evidence_text(docs: list[dict], limit: int) -> str:
     return "\n\n".join(blocks) or "(aucun extrait)"
 
 
+# Images des figures retrouvées (au plus `maximum`), pour que le modèle multimodal les voie.
 def _figure_urls(docs: list[dict], maximum: int) -> list[str]:
     return [llm.data_url(get_store().get(d["image_key"])) for d in docs if d.get("image_key")][:maximum]
 
 
 # ---------------------------------------------------------------------------- nœuds
+# Nœud 1 : initialise les compteurs, détecte les intentions et vérifie l'accès à l'équipement choisi.
 def check_access(state: AgentState) -> dict:
     p = principal_of(state["username"])
     update: dict = {"llm_calls": 0, "mcp_calls": 0, "tokens": 0, "attempts": 0, "notes": [], "feedback": "",
@@ -161,6 +182,7 @@ def check_access(state: AgentState) -> dict:
     return update
 
 
+# Nœud 2 : refuse les demandes à risque, identifie le type d'équipement (texte et photo) et la marque.
 def analyze(state: AgentState) -> dict:
     p, question, update = principal_of(state["username"]), state["question"], {}
     if state["intents"]["risk"]:
@@ -175,6 +197,7 @@ def analyze(state: AgentState) -> dict:
     if state.get("photo_key"):
         photo = decrypt(get_store().get(state["photo_key"]))
         try:
+            # La photo est stockée chiffrée : on la déchiffre puis on demande au modèle de vision ce qu'il voit.
             visual, counters = _ask(state, "visual_analysis", VisualAnalysis, images=[llm.data_url(photo)],
                                     question=question)
             update |= counters | {"visual": visual.model_dump()}
@@ -182,6 +205,7 @@ def analyze(state: AgentState) -> dict:
             update |= getattr(exc, "counters", {})
             notes.append(f"Photographie non analysée : {exc}.")
         else:
+            # Photo illisible, ou équipement impossible à identifier : on demande une précision plutôt que de deviner.
             seen = None if visual.equipment_type == "unknown" else visual.equipment_type
             if not visual.legible or (not seen and not kind):
                 return update | _final(
@@ -191,6 +215,7 @@ def analyze(state: AgentState) -> dict:
                     or ["Type d'équipement non identifiable sur la photo."],
                     clarification_question="Pouvez-vous photographier la plaque signalétique et préciser le type "
                                            "d'équipement ?")
+            # Contradiction entre la photo et l'équipement demandé : on demande lequel est concerné.
             if seen and kind and seen != kind:
                 return update | _final(
                     "needs_clarification",
@@ -200,6 +225,7 @@ def analyze(state: AgentState) -> dict:
             kind = kind or seen
             if kind and not state.get("brand") and visual.brand_text:
                 update["brand"] = detect_brand(visual.brand_text, kind)
+    # Le type d'équipement déduit doit aussi faire partie du périmètre de l'utilisateur.
     if kind and not p.can_access([TYPES[kind].group]):
         audit(p.username, "ask", kind, False)
         return update | _final("refused", "Les documents de ce type d'équipement sont hors de votre périmètre d'accès.")
@@ -208,9 +234,11 @@ def analyze(state: AgentState) -> dict:
     return update | {"equipment_type": kind, "notes": notes}
 
 
+# Nœud 3 : recherche multimodale dans les documents autorisés.
 def retrieve(state: AgentState) -> dict:
     p, visual, photo = principal_of(state["username"]), state.get("visual"), None
     query = state["question"]
+    # Le texte lu sur la photo (écran, voyants) enrichit la requête.
     if visual:
         query += " " + " ".join(filter(None, [visual["displayed_text"], *visual["indicators"][:3]]))
     if state.get("photo_key"):
@@ -222,6 +250,7 @@ def retrieve(state: AgentState) -> dict:
         return {"docs": []} | _final(
             "abstained", "Aucune source pertinente n'est accessible pour cette question.",
             uncertainties=["Aucun extrait trouvé dans les documents autorisés."])
+    # Équipement non précisé et extraits portant sur 3 types différents ou plus : question trop ambiguë.
     if not state.get("equipment_type") and len({d["equipment_type"] for d in docs}) >= 3:
         return {"docs": docs} | _final(
             "needs_clarification", "Plusieurs types d'équipements correspondent à cette description.",
@@ -230,6 +259,8 @@ def retrieve(state: AgentState) -> dict:
     return {"docs": docs}
 
 
+# Nœud 4 (si historique ou ticket demandé) : deux appels MCP, historique FDA puis tickets ouverts.
+# Un refus ou une panne n'arrête pas la réponse : il devient une note visible par l'utilisateur.
 def consult_history(state: AgentState) -> dict:
     update: dict = {"mcp_calls": state["mcp_calls"], "notes": list(state["notes"])}
     for tool, field in (("get_equipment_history", "history"), ("get_open_tickets", "open_tickets")):
@@ -244,8 +275,10 @@ def consult_history(state: AgentState) -> dict:
     return update
 
 
+# Nœud 5 : rédaction de la réponse par le modèle multimodal, à partir des extraits et de l'historique.
 def generate(state: AgentState) -> dict:
     docs, s = state["docs"], get_settings()
+    # Historique résumé (4 incidents, récits courts) pour limiter les tokens envoyés.
     history = {"incidents_fda": [{k: h[k] for k in ("report_number", "date", "scope", "device", "problems")}
                                  | {"narrative": h["narrative"][:220]} for h in (state.get("history") or [])[:4]],
                "tickets_ouverts": state.get("open_tickets")}
@@ -264,6 +297,7 @@ def generate(state: AgentState) -> dict:
             "abstained", f"La synthèse automatique est indisponible ({exc}). Passages les plus proches :\n{listing}",
             citations=[Citation(document_id=d["document_id"], page=d["page"], element_id=d["element_id"]) for d in top],
             uncertainties=[*state["notes"], "Réponse non rédigée : consulter directement les passages cités."])
+    # attempts compte les rédactions : une seule reprise est autorisée après la vérification.
     return counters | {"draft": answer.model_dump(), "attempts": state["attempts"] + 1}
 
 
@@ -271,6 +305,7 @@ def valid_citations(draft: dict, docs: list[dict]) -> tuple[list[dict], bool]:
     """Ne garde que les citations qui visent un élément réellement récupéré."""
     allowed = {(d["document_id"], d["page"], d["element_id"]) for d in docs}
     kept = [c for c in draft["citations"] if (c["document_id"], c["page"], c["element_id"]) in allowed]
+    # Retire les doublons ; le booléen indique si une citation inventée a été supprimée.
     unique = list({tuple(c.values()): c for c in kept}.values())
     return unique, len(kept) == len(draft["citations"])
 
@@ -282,10 +317,13 @@ def split_sentences(answer: str) -> list[str]:
     return [p for p in parts if p]
 
 
+# Nœud 6 : contrôle des preuves. Trois niveaux : citations réelles, figure citée si demandée,
+# puis vérification phrase par phrase par un second modèle.
 def verify(state: AgentState) -> dict:
     draft = dict(state["draft"])
     citations, all_valid = valid_citations(draft, state["docs"])
     draft["citations"] = citations
+    # Une demande de précision ou une abstention n'affirme rien : rien à vérifier.
     if draft["status"] != "answered":
         return {"draft": draft, "verified": True}
     if not citations:
@@ -293,6 +331,7 @@ def verify(state: AgentState) -> dict:
                 "feedback": "CORRECTION DEMANDÉE : ta réponse précédente ne citait aucun extrait fourni. Cite les "
                             "identifiants exacts, ou abstiens-toi."}
     keys = {(c["document_id"], c["element_id"]) for c in citations}
+    # Figure demandée et disponible, mais non citée : une reprise est demandée (une seule fois).
     figures = [d["element_id"] for d in state["docs"] if d["element_id"].startswith("figure_")]
     if (state["attempts"] < 2 and figures and wants_figure(state["question"])
             and not any(k[1].startswith("figure_") for k in keys)):
@@ -306,6 +345,7 @@ def verify(state: AgentState) -> dict:
     evidence = _evidence_text(cited, get_settings().max_context_chars)
     if state.get("history"):
         evidence += "\n\n[historique FDA]\n" + json.dumps(state["history"][:4], ensure_ascii=False)[:1800]
+    # Les phrases sont numérotées : le vérificateur juge chacune par son numéro, sans pouvoir inventer de phrase.
     sentences = split_sentences(draft["answer"])
     numbered = "\n".join(f"{i}. [{s}]" for i, s in enumerate(sentences, 1))
     try:
@@ -316,6 +356,7 @@ def verify(state: AgentState) -> dict:
         return getattr(exc, "counters", {}) | {"draft": draft, "verified": True, "notes": notes}
     if check.contradiction_between_sources:
         notes.append("Les sources citées se contredisent : faire confirmer par le responsable de maintenance.")
+    # Phrases jugées non soutenues par les extraits cités.
     rejected = {c.number for c in check.claims if not c.supported}
     unsupported = [s for i, s in enumerate(sentences, 1) if i in rejected]
     if unsupported and state["attempts"] >= 2 and len(unsupported) * 2 < len(sentences):
@@ -323,11 +364,13 @@ def verify(state: AgentState) -> dict:
         draft["answer"] = "\n".join(s for i, s in enumerate(sentences, 1) if i not in rejected)
         notes.append(f"{len(unsupported)} phrase(s) non soutenue(s) par les extraits retirée(s) de la réponse.")
         unsupported = []
+    # S'il reste des phrases non soutenues, elles sont renvoyées au rédacteur pour correction.
     feedback = ("CORRECTION DEMANDÉE : ces affirmations ne sont pas soutenues par les extraits, retire-les ou "
                 "corrige-les : " + " | ".join(unsupported[:5])) if unsupported else ""
     return counters | {"draft": draft, "verified": not unsupported, "feedback": feedback, "notes": notes}
 
 
+# Nœud 7 : assemble la réponse finale (ou l'abstention si la vérification a échoué).
 def respond(state: AgentState) -> dict:
     if state.get("response"):
         return {}
@@ -341,6 +384,7 @@ def respond(state: AgentState) -> dict:
                       visual_observations=observations,
                       uncertainties=[*notes, "Au moins une affirmation n'était pas soutenue par les extraits."])
     uncertainties = [*draft["uncertainties"], *notes]
+    # L'historique est lié à un équipement précis de l'inventaire : sans lui, on le signale.
     if state["intents"]["history"] and not state.get("equipment_id"):
         uncertainties.append("Historique non consulté : sélectionnez un équipement de l'inventaire.")
     question = draft["clarification_question"] if draft["status"] == "needs_clarification" else None
@@ -351,6 +395,8 @@ def respond(state: AgentState) -> dict:
                   uncertainties=uncertainties, clarification_question=question)
 
 
+# Nœud 8 : brouillon de ticket par le modèle texte. Rien n'est créé ici : on calcule l'empreinte du contenu
+# et on le propose à l'utilisateur.
 def prepare_ticket(state: AgentState) -> dict:
     response = dict(state["response"])
     if not state.get("equipment_id"):
@@ -364,19 +410,24 @@ def prepare_ticket(state: AgentState) -> dict:
             open_tickets=json.dumps(state.get("open_tickets") or [], ensure_ascii=False)[:1500])
         title, description = draft.title.strip()[:200], draft.description.strip()[:4000]
     except llm.LLMUnavailable as exc:
+        # Le modèle est indisponible : brouillon minimal construit à partir de la question.
         counters = getattr(exc, "counters", {})
         title = f"{_equipment_label(state)} : demande de vérification"[:200]
         description = f"Demande du technicien : {state['question'][:1500]}"
+    # L'empreinte SHA-256 lie la future approbation à ce titre et cette description exacts.
     action = ProposedAction(equipment_id=state["equipment_id"], title=title, description=description,
                             content_sha256=ticket_digest(state["equipment_id"], title, description)).model_dump()
     response["proposed_action"] = action
     return counters | {"response": response, "proposal": action}
 
 
+# Nœud 9 : interrupt() met le graphe en pause ; l'état est sauvegardé et la reprise arrivera
+# plus tard via decide(), même après un redémarrage de l'API.
 def await_approval(state: AgentState) -> dict:
     """Pause durable. Tout contenu modifié est re-présenté : il exige une nouvelle validation."""
     decision = interrupt({"type": "ticket_approval", "proposal": state["proposal"]})
     proposal = state["proposal"]
+    # Contenu modifié : nouvelle empreinte, et le graphe revient à ce nœud pour une nouvelle approbation.
     if decision["action"] == "edit":
         title, description = decision["title"].strip(), decision["description"].strip()
         proposal = {**proposal, "title": title, "description": description,
@@ -388,6 +439,7 @@ def await_approval(state: AgentState) -> dict:
     return {"decision": decision}
 
 
+# Nœud 10 : création du ticket via le serveur MCP, qui revérifie le jeton d'approbation.
 def create_ticket(state: AgentState) -> dict:
     """Le jeton est émis seulement ici, après la décision humaine, pour ce contenu et cet utilisateur."""
     p, proposal = principal_of(state["username"]), state["proposal"]
@@ -405,10 +457,13 @@ def create_ticket(state: AgentState) -> dict:
 
 
 # ----------------------------------------------------------------------- transitions
+# Transitions : choisissent le nœud suivant d'après l'état. Une réponse déjà fixée (refus, abstention...)
+# mène directement à respond.
 def _stop_or(target: str):
     return lambda state: "respond" if state.get("response") else target
 
 
+# Après la recherche : consultation MCP seulement si l'historique ou un ticket est demandé pour un équipement précis.
 def _after_retrieve(state: AgentState) -> str:
     if state.get("response"):
         return "respond"
@@ -416,21 +471,25 @@ def _after_retrieve(state: AgentState) -> str:
     return "consult_history" if wants and state.get("equipment_id") else "generate"
 
 
+# Après la vérification : reprise de la rédaction tant que budget et temps le permettent.
 def _after_verify(state: AgentState) -> str:
     exhausted = state["attempts"] >= 2 or state["llm_calls"] >= get_settings().max_llm_calls - 1
     return "respond" if state["verified"] or exhausted or _remaining(state) < 8 else "generate"
 
 
+# Après la réponse : préparation d'un ticket seulement s'il est demandé et que des sources existent.
 def _after_respond(state: AgentState) -> str:
     return "prepare_ticket" if state["intents"]["ticket"] and state["response"]["status"] in (
         "answered", "abstained") and state.get("docs") else END
 
 
+# Après la décision humaine : approuver -> créer ; modifier ou contenu périmé -> redemander ; rejeter -> fin.
 def _after_approval(state: AgentState) -> str:
     action = state["decision"]["action"]
     return {"approve": "create_ticket", "edit": "await_approval", "stale": "await_approval"}.get(action, END)
 
 
+# Construit le graphe : nœuds, puis arêtes (fixes ou conditionnelles).
 def build(checkpointer=None):
     g = StateGraph(AgentState)
     for node in (check_access, analyze, retrieve, consult_history, generate, verify, respond, prepare_ticket,
@@ -452,6 +511,7 @@ def build(checkpointer=None):
     return g.compile(checkpointer=checkpointer)
 
 
+# Graphe partagé, avec sauvegarde de l'état dans SQLite : une approbation en attente survit à un redémarrage.
 @lru_cache
 def get_graph():
     connection = sqlite3.connect(get_settings().data_dir / "checkpoints.sqlite3", check_same_thread=False)
@@ -459,11 +519,13 @@ def get_graph():
 
 
 # --------------------------------------------------------------------- points d'entrée
+# Versions des modèles, du reranker, de l'index et des prompts, enregistrées avec chaque exécution.
 def run_versions() -> dict:
     return {"vision_model": llm.model_name(True), "text_model": llm.model_name(False),
             "reranker": encoders.reranker_version(), "index": index.state().get("active"), **prompts.versions()}
 
 
+# Résultat renvoyé à l'API : réponse, attente d'approbation, ticket, historique et métriques de budget.
 def _result(state: dict, run_id: str, awaiting: bool | None = None) -> dict:
     awaiting = bool(state.get("__interrupt__")) if awaiting is None else awaiting
     return {"run_id": run_id, "response": state.get("response"), "awaiting_approval": awaiting,
@@ -478,9 +540,11 @@ def ask_events(run_id: str, username: str, question: str, equipment_id: str | No
     """Exécute le graphe en publiant chaque étape terminée, puis le résultat."""
     started, error, state = time.time(), None, {}
     config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25}
+    # (config ci-dessus) thread_id : identifiant de la sauvegarde de cet échange ; recursion_limit borne le nombre d'étapes.
     inputs = {"run_id": run_id, "username": username, "question": question, "equipment_id": equipment_id,
               "photo_key": photo_key, "started": started}
     try:
+        # stream_mode="updates" : un événement par nœud terminé ; l'interface s'en sert pour afficher la progression.
         for update in get_graph().stream(inputs, config, stream_mode="updates"):
             for node in update:
                 if not node.startswith("__"):
@@ -500,6 +564,7 @@ def ask_events(run_id: str, username: str, question: str, equipment_id: str | No
             db.commit()
 
 
+# Version simple, sans progression : exécute le graphe et renvoie le résultat final.
 def ask(run_id: str, username: str, question: str, equipment_id: str | None = None,
         photo_key: str | None = None) -> dict:
     events = list(ask_events(run_id, username, question, equipment_id, photo_key))

@@ -12,10 +12,12 @@ from medimaint.rag.retriever import rrf
 needs_corpus = pytest.mark.skipif(not PDF_DIR.exists(), reason="corpus non téléchargé")
 
 
+# Un élément bien classé dans plusieurs listes passe devant un élément bien classé dans une seule.
 def test_rrf_rewards_agreement():
     assert rrf([["a", "b"], ["b", "c"]])[0][0] == "b"
 
 
+# Les sections extraites d'un vrai PDF gardent leur page et leur identifiant.
 @needs_corpus
 def test_real_manual_sections_keep_provenance():
     items = extract((PDF_DIR / "module_oxygen_concentrator.pdf").read_bytes(), "module technique", with_ocr=False)
@@ -26,6 +28,7 @@ def test_real_manual_sections_keep_provenance():
     assert any(e.kind == "figure" and e.image for e in items)
 
 
+# Une page sans texte (scannée) passe par l'OCR local.
 def test_scanned_page_goes_through_ocr():
     from pathlib import Path
 
@@ -40,6 +43,7 @@ def test_scanned_page_goes_through_ocr():
     assert items[0].kind == "ocr" and "oxygen outlet port" in items[0].text
 
 
+# Le filtre d'accès est appliqué par Qdrant : un document interdit n'est jamais renvoyé.
 def test_index_filters_access_before_retrieval(monkeypatch):
     from qdrant_client import QdrantClient
     memory = QdrantClient(":memory:")
@@ -61,6 +65,7 @@ def test_index_filters_access_before_retrieval(monkeypatch):
     assert index.rollback() == "t" and index.active_version() == "t"
 
 
+# Les 150 scénarios respectent la répartition exigée par le cahier des charges.
 def test_scenarios_match_specification():
     from collections import Counter
 

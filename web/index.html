@@ -1,14 +1,19 @@
 <!DOCTYPE html>
+<!-- Page unique de l'interface : tout le contenu est construit par app.js dans la div #root. -->
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- Adapte l'affichage à la largeur de l'écran (téléphone, tablette, ordinateur). -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MediMaint AI · Atelier biomédical</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <!-- Feuille de style et script servis par l'API elle-même : aucune ressource externe (exigé par la CSP). -->
   <link rel="stylesheet" href="styles.css">
+  <!-- type="module" : permet l'import de icons.js ; le script s'exécute une fois la page chargée. -->
   <script type="module" src="app.js"></script>
 </head>
 <body>
+  <!-- aria-live : les lecteurs d'écran annoncent les changements de contenu (nouvelle réponse...). -->
   <div id="root" aria-live="polite"></div>
   <noscript>MediMaint AI nécessite JavaScript.</noscript>
 </body>

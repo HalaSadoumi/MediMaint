@@ -1,20 +1,28 @@
+# Intégration continue GitHub Actions : à chaque envoi de code ou demande de fusion, vérifie automatiquement le projet.
 name: CI
 on: [push, pull_request]
-permissions: {contents: read}
+permissions: {contents: read}     # droits minimaux : lecture du dépôt seulement
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      # Récupère le code (historique complet, utile à la recherche de secrets).
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
+      # Installe uv, puis les dépendances exactes de uv.lock.
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
+      # Qualité du code (style et erreurs courantes).
       - run: uv run ruff check .
+      # Télécharge le corpus réel, nécessaire à certains tests d'extraction.
       - run: uv run python -m corpus.download
+      # Tests automatiques (hors ligne : faux modèle, pas d'appel à Groq).
       - run: uv run pytest
+      # Signale les dépendances ayant des failles connues, sans bloquer la CI.
       - name: Vulnérabilités des dépendances
         run: uv export --no-hashes --no-default-groups --no-emit-project > req.txt && uvx pip-audit -r req.txt --no-deps --disable-pip
         continue-on-error: true
+      # Bloque si une clé ou un mot de passe a été versionné par erreur.
       - name: Recherche de secrets
         uses: gitleaks/gitleaks-action@v2
         env: {GITHUB_TOKEN: "${{ github.token }}"}

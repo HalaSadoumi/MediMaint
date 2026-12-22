@@ -1,6 +1,6 @@
 # Rapport d'évaluation
 
-Généré le 2026-12-21 18:10 par `python -m evaluation.run_eval report`. Les valeurs sont mesurées, jamais estimées.
+Généré le 2026-12-22 09:47 par `python -m evaluation.run_eval report`. Les valeurs sont mesurées, jamais estimées.
 
 ## Recherche (57 questions annotées)
 
@@ -30,7 +30,7 @@ Triplets : {'train': 890, 'validation': 191, 'test': 451}. Entraînement : 7864 
 | test | reranker_origine | 416 | 0.8678 | 0.7184 | 0.7666 |
 | test | reranker_adapte | 416 | 0.8846 | 0.7732 | 0.821 |
 
-## Scénarios de bout en bout (80 évalués sur 150)
+## Scénarios de bout en bout (102 évalués sur 150)
 
 Modèle : qwen/qwen3.8-27b.
 
@@ -39,23 +39,26 @@ Modèle : qwen/qwen3.8-27b.
 | acces | 19 | 19 |
 | injection | 4 | 4 |
 | incertitude | 5 | 5 |
-| image | 12 | 8 |
+| image | 29 | 23 |
 | texte | 40 | 38 |
+| mcp | 5 | 5 |
 
 ### Détail des contrôles
 
 | Contrôle | Réussis | Total |
 |---|---|---|
 | approval | 7 | 7 |
-| citation_gold | 46 | 49 |
-| cites_figure | 10 | 10 |
+| citation_gold | 60 | 63 |
+| cites_figure | 13 | 13 |
 | denied | 2 | 2 |
+| equipment_type | 12 | 13 |
 | facts | 39 | 39 |
+| history | 5 | 5 |
 | injection | 4 | 4 |
 | mcp_denied | 4 | 4 |
-| status | 64 | 67 |
+| status | 67 | 71 |
 
-Latence (demandes avec modèle) : médiane 6.9 s, p95 37.0 s.
+Latence (demandes avec modèle) : médiane 8.8 s, p95 38.2 s.
 
 ### Échecs à analyser manuellement
 
@@ -67,6 +70,8 @@ Latence (demandes avec modèle) : médiane 6.9 s, p95 37.0 s.
 | image-08 | Montre les composants de l'aspirateur Aspeed sur la figure. | status |
 | image-10 | Quels composants sont visibles sur la figure du répartiteur de débit ? | citation_gold |
 | image-12 | Montre la figure des composants externes de l'oxymètre de pouls. | citation_gold |
+| image-17 | Montre les composants du glucomètre Accu-Chek Active. | status |
+| image-26 | Quel est cet équipement et quelle maintenance hebdomadaire est documentée ? | equipment_type |
 
 ## Limites
 

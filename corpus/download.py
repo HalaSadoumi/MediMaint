@@ -19,17 +19,21 @@ from corpus.equipment import TYPES
 ROOT = Path(__file__).resolve().parent
 PDF_DIR, PHOTO_DIR = ROOT / "pdf", ROOT / "photos"
 SOURCES, FDA_FILE = ROOT / "sources.json", ROOT / "fda_events.json"
+# API publique openFDA : rapports d'incidents sur les dispositifs médicaux (base MAUDE).
 FDA_URL = "https://api.fda.gov/device/event.json"
 
 
+# Catalogue des sources (documents, photos) : URL, empreinte, licence et groupes d'accès.
 def load_sources() -> dict:
     return json.loads(SOURCES.read_text(encoding="utf-8"))
 
 
+# Télécharge chaque PDF chez son éditeur et vérifie son empreinte : un fichier modifié est refusé.
 def fetch_documents(client: httpx.Client) -> None:
     PDF_DIR.mkdir(exist_ok=True)
     for doc in load_sources()["documents"]:
         path = PDF_DIR / f"{doc['document_id']}.pdf"
+        # Déjà présent et identique : rien à faire.
         if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == doc["sha256"]:
             continue
         data = client.get(doc["url"]).raise_for_status().content
@@ -41,12 +45,14 @@ def fetch_documents(client: httpx.Client) -> None:
         print("document", path.name)
 
 
+# Photos libres de droits (Wikimedia Commons), utilisées pour les scénarios avec image.
 def fetch_photos(client: httpx.Client) -> None:
     PHOTO_DIR.mkdir(exist_ok=True)
     for photo in load_sources()["photos"]:
         path = PHOTO_DIR / photo["file"]
         if path.exists():
             continue
+        # Wikimedia limite le débit (HTTP 429) : jusqu'à 4 tentatives, avec une attente croissante.
         for attempt in range(4):
             response = client.get(photo["url"])
             if response.status_code != 429:
@@ -64,24 +70,31 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
     events: list[dict] = []
     for t in TYPES.values():
         codes = " ".join(f'"{c}"' for c in t.fda_codes)
+        # Rapports limités aux codes produit FDA du type d'appareil : une recherche par marque seule ramènerait
+        # des appareils sans rapport portant le même nom.
         same_class = f"device.device_report_product_code:({codes})"
+        # Une requête par marque documentée, puis une requête générale sur toute la classe d'appareil.
         queries = [(b, f'(device.brand_name:"{b}" device.manufacturer_d_name:"{b}") AND {same_class}')
                    for b in t.brands]
         queries.append((None, same_class))
         found: dict[str, dict] = {}
         for brand, query in queries:
             response = client.get(FDA_URL, params={
+                # Seulement les dysfonctionnements (pas les accidents cliniques), depuis 2012, du plus récent au plus ancien.
                 "search": f'{query} AND event_type:"Malfunction" AND date_of_event:[2012-01-01 TO 2026-12-31]',
                 "sort": "date_of_event:desc", "limit": 40})
+            # Pause entre deux requêtes : respecte la limite de débit de l'API sans clé.
             time.sleep(0.4)
             if response.status_code == 404:
                 continue
             kept = 0
             for r in response.raise_for_status().json()["results"]:
+                # Récit de l'incident (section « Description ») et problèmes signalés, hors événements cliniques.
                 text = next((m["text"] for m in r.get("mdr_text", [])
                              if m["text_type_code"].startswith("Description")), "")
                 problems = [p for p in r.get("product_problems") or [] if p and "Adverse Event" not in p]
                 device = (r.get("device") or [{}])[0]
+                # On ignore les récits trop courts ou trop longs, les rapports sans problème et les doublons.
                 if not 60 <= len(text) <= 1200 or not problems or r["report_number"] in found:
                     continue
                 d = r["date_of_event"]
@@ -91,6 +104,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
                     "manufacturer": device.get("manufacturer_d_name"), "problems": problems,
                     "narrative": re.sub(r"\s+", " ", text).strip()}
                 kept += 1
+                # Pour un type avec marques : moitié des rapports par marque ; sinon, tous sur la classe.
                 if kept >= per_type // (2 if t.brands else 1):
                     break
         events += found.values()
@@ -98,7 +112,9 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
     FDA_FILE.write_text(json.dumps(events, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+# Télécharge tout ce qui manque : documents, photos, puis rapports FDA.
 def main() -> None:
+    # User-Agent générique, sans donnée personnelle.
     headers = {"User-Agent": "medimaint-demo/1.0 (projet pedagogique; python-httpx)"}
     with httpx.Client(timeout=120, follow_redirects=True, headers=headers) as client:
         fetch_documents(client)

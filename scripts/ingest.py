@@ -32,6 +32,7 @@ def extract_cached(meta: dict, data: bytes):
     return elements
 
 
+# Reconstruit l'index seulement si les documents ou les versions ont changé (sauf --force).
 def run(force: bool = False) -> str:
     sources = load_sources()["documents"]
     version = index.compute_version([d["sha256"] for d in sources])
@@ -42,6 +43,7 @@ def run(force: bool = False) -> str:
     started = time.time()
     languages = {d["document_id"]: d["language"] for d in sources}
     with session() as db:
+        # On repart d'une base documentaire vide ; les PDF sont recopiés dans le stockage (dossier local ou MinIO).
         db.execute(delete(Element))
         db.execute(delete(Document))
         for meta in sources:
@@ -56,6 +58,7 @@ def run(force: bool = False) -> str:
                 language=meta["language"], publisher=meta["publisher"], licence=meta["licence"], url=meta["url"],
                 groups=meta["access"], file_key=store.put(f"documents/{meta['document_id']}.pdf", data)))
             for e in elements:
+                # Identifiant unique et stable : document, version et élément (ex. aide_x@2023#section_3_6).
                 uid = f"{meta['document_id']}@{meta['version']}#{e.element_id}"
                 key = store.put(f"elements/{meta['document_id']}/{e.element_id}.jpg", e.image) if e.image else None
                 rows.append(Element(uid=uid, document_id=meta["document_id"], version=meta["version"], page=e.page,
@@ -68,16 +71,19 @@ def run(force: bool = False) -> str:
         db.add_all(rows)
         db.commit()
 
+        # Données attachées à chaque vecteur dans Qdrant : elles servent aux filtres d'accès, de type, de marque et de langue.
         payloads = {r.uid: {"uid": r.uid, "groups": r.groups, "equipment_type": r.equipment_type,
                             "brand": r.brand or "", "document_id": r.document_id, "page": r.page,
                             "language": languages[r.document_id], "figure": r.kind == "figure"} for r in rows}
         texts = [passage_text(r) for r in rows]
         uids = [r.uid for r in rows]
     print(f"{len(rows)} éléments, {len(pictures)} images ; calcul des vecteurs…", flush=True)
+    # Vecteurs texte, puis libération de l'encodeur avant de charger CLIP : un seul modèle en mémoire à la fois (8 Go de RAM).
     vectors = encoders.embed_passages(texts)
     encoders.release()
     print("Vecteurs texte calculés", flush=True)
     images = encoders.embed_images([Image.open(io.BytesIO(b)).convert("RGB") for _, b in pictures])
+    # Écrit les nouvelles collections, puis bascule le pointeur : l'ancien index reste disponible pour un retour arrière.
     index.create(version, vectors.shape[1], images.shape[1])
     index.upsert(f"text_{version}", uids, vectors, [payloads[u] for u in uids])
     index.upsert(f"image_{version}", [u for u, _ in pictures], images, [payloads[u] for u, _ in pictures])

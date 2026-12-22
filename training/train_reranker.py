@@ -23,9 +23,11 @@ from medimaint.rag import encoders, index
 from medimaint.rag.retriever import passage_text
 
 HERE = Path(__file__).resolve().parent
+# Longueur maximale (en tokens) d'une paire question + passage : borne la mémoire et le temps de calcul.
 MAX_LEN = 256
 
 
+# Scores du reranker pour une question et une liste de passages, par lots de 16.
 def score(model, tok, query: str, passages: list[str]) -> list[float]:
     out: list[float] = []
     with torch.inference_mode():
@@ -51,6 +53,8 @@ def build_pools(triplets: list[dict], elements: dict[str, Element]) -> list[dict
     return list(pools.values())
 
 
+# Classe chaque liste de candidats (ordre de l'index si model est None, sinon ordre du reranker) puis calcule
+# Recall@5, nDCG@5 et MRR@10 par rapport aux bonnes réponses.
 def evaluate(pools: list[dict], elements: dict, model=None, tok=None) -> dict:
     rows = []
     for p in pools:
@@ -69,12 +73,14 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=3e-5)
     args = parser.parse_args()
     s = get_settings()
+    # Graines fixes : entraînement reproductible.
     torch.manual_seed(7)
     rng = random.Random(7)
     triplets = [json.loads(line) for line in (HERE / "triplets.jsonl").read_text(encoding="utf-8").splitlines()]
     with session() as db:
         elements = {e.uid: e for e in db.scalars(select(Element))}
     split = {name: [t for t in triplets if t["split"] == name] for name in ("train", "validation", "test")}
+    # Les candidats sont calculés une fois pour toutes, puis l'index est libéré pour économiser la mémoire.
     pools = {name: build_pools(split[name], elements) for name in ("validation", "test")}
     encoders.release()
     index.client().close()          # libère l'index : l'application reste utilisable
@@ -83,6 +89,7 @@ def main() -> None:
     tok = AutoTokenizer.from_pretrained(s.reranker_base)
     model = AutoModelForSequenceClassification.from_pretrained(s.reranker_base, dtype=torch.float32)
     model.eval()
+    # Mesures de référence avant entraînement : sans reranker, puis avec le reranker d'origine.
     report = {"triplets": {k: len(v) for k, v in split.items()}, "epochs": args.epochs, "lr": args.lr,
               "base_model": s.reranker_base, "index": index.active_version(), "history": []}
     for name, pool in pools.items():
@@ -96,9 +103,11 @@ def main() -> None:
         for parameter in module.parameters():
             parameter.requires_grad = False
     params = [p for p in model.parameters() if p.requires_grad]
+    # AdamW avec décroissance des poids ; le taux d'apprentissage baisse linéairement jusqu'à 10 % en fin d'entraînement.
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
     size, steps = 8, args.epochs * (len(split["train"]) // 8)
     scheduler = torch.optim.lr_scheduler.LinearLR(optimizer, 1.0, 0.1, total_iters=steps)
+    # Score à battre : le reranker d'origine sur la validation.
     best, best_state, started = report["validation"]["reranker_origine"]["ndcg@5"], None, time.time()
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -107,34 +116,41 @@ def main() -> None:
         for i in range(0, len(split["train"]) - size + 1, size):
             batch = split["train"][i:i + size]
             queries = [t["query"] for t in batch]
+            # Un seul passage dans le modèle pour 8 paires (question, positif) et 8 paires (question, négatif).
             enc = tok(queries * 2, [t["positive"] for t in batch] + [t["negative"] for t in batch],
                       truncation="only_second", padding=True, max_length=MAX_LEN, return_tensors="pt")
             logits = model(**enc).logits.reshape(2, size)
+            # softplus(négatif - positif) : la perte baisse quand le passage positif obtient un meilleur score que le négatif.
             loss = torch.nn.functional.softplus(logits[1] - logits[0]).mean()       # perte par paires
             loss.backward()
+            # Limite la norme des gradients : évite les mises à jour trop brutales.
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             optimizer.step()
             scheduler.step()
             optimizer.zero_grad(set_to_none=True)
             total += loss.item()
         model.eval()
+        # Mesure sur la validation à la fin de chaque époque ; seule la meilleure époque est conservée.
         val = evaluate(pools["validation"], elements, model, tok)
         report["history"].append({"epoch": epoch, "loss": round(total / (len(split["train"]) // size), 4), **val})
         print(report["history"][-1], f"{time.time() - started:.0f} s", flush=True)
         if val["ndcg@5"] > best:
             best = val["ndcg@5"]
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items() if "embeddings" not in k}
+            # Sauvegarde intermédiaire : une interruption ne fait pas perdre la meilleure époque.
             torch.save(best_state, s.models_dir / "reranker_checkpoint.pt")
     report["train_seconds"] = round(time.time() - started)
     if best_state:
         model.load_state_dict(best_state, strict=False)
     for name, pool in pools.items():
+        # Mesure finale du modèle retenu sur la validation et sur le test (types jamais vus).
         report[name]["reranker_adapte"] = evaluate(pool, elements, model, tok)
         print(name, "adapté", report[name]["reranker_adapte"], flush=True)
     report["active"] = best_state is not None
     if best_state:
         version = "reranker-" + time.strftime("%Y%m%d-%H%M")
         target = s.models_dir / version
+        # Sauvegarde en float16 (deux fois plus léger), puis bascule du pointeur ; l'ancienne version reste en « previous ».
         model.half().save_pretrained(target)
         tok.save_pretrained(target)
         pointer = s.models_dir / "reranker_active.json"
@@ -146,6 +162,7 @@ def main() -> None:
     log_mlflow(report)
 
 
+# Enregistre paramètres, métriques et rapport complet dans MLflow (base locale mlflow.db).
 def log_mlflow(report: dict) -> None:
     import mlflow
     mlflow.set_tracking_uri(f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")

@@ -12,6 +12,8 @@ os.environ.update(JWT_SECRET=secrets.token_hex(32), APPROVAL_SECRET=secrets.toke
                   DATA_KEY=Fernet.generate_key().decode(), DEMO_PASSWORD="test-" + secrets.token_hex(4))
 
 
+# Chaque test s'exécute dans un dossier temporaire avec des secrets de test : aucun accès aux vraies données,
+# au vrai modèle ni au réseau.
 @pytest.fixture(autouse=True)
 def environment(tmp_path, monkeypatch):
     from medimaint import db, storage
@@ -31,25 +33,30 @@ def environment(tmp_path, monkeypatch):
     db._factory().kw["bind"].dispose()
 
 
+# Extrait de document fictif renvoyé par la fausse recherche.
 DOC = {"uid": "module_oxygen_concentrator@2024-12#section_14_3", "document_id": "module_oxygen_concentrator",
        "version": "2024-12", "page": 14, "element_id": "section_14_3", "kind": "section",
        "title": "TROUBLESHOOTING FAILURES > No flow from oxygen ports", "equipment_type": "oxygen_concentrator",
        "brand": None, "image_key": None, "score": 5.0, "text": "Check: Oxygen outlet port for debris or blockages"}
 
 
+# Faux modèle : renvoie des réponses préparées selon le prompt, et enregistre chaque appel pour les vérifications.
 class FakeModel:
     """Modèle programmable : `replies[prompt]` est une valeur ou une liste consommée dans l'ordre."""
 
     def __init__(self):
+        # calls : noms des prompts appelés ; replies : réponses programmées par le test ; prompts : messages reçus.
         self.calls, self.replies, self.prompts = [], {}, []
 
     def ask(self, messages, schema, *, vision, timeout):
         from medimaint import llm
         from medimaint.schemas import EvidenceCheck, ModelAnswer, TicketDraft, VisualAnalysis
+        # Le schéma demandé indique quel prompt est appelé.
         name = {ModelAnswer: "answer", EvidenceCheck: "check", TicketDraft: "ticket", VisualAnalysis: "visual"}[schema]
         self.calls.append(name)
         self.prompts.append(str(messages))
         reply = self.replies.get(name, DEFAULTS[name])
+        # Une liste donne une réponse différente à chaque appel (la dernière est répétée) ; une exception simule une panne.
         if isinstance(reply, list):
             reply = reply.pop(0) if len(reply) > 1 else reply[0]
         if isinstance(reply, Exception):
@@ -57,6 +64,7 @@ class FakeModel:
         return llm.LLMResult(schema.model_validate(reply), 100, "fake")
 
 
+# Réponse par défaut du faux modèle, qui cite l'extrait DOC.
 ANSWER = {"status": "answered", "answer": "Vérifier que le port de sortie n'est pas obstrué.",
           "citations": [{"document_id": DOC["document_id"], "page": 14, "element_id": "section_14_3"}],
           "visual_observations": [], "hypotheses": [], "uncertainties": [], "clarification_question": None}
@@ -68,6 +76,7 @@ DEFAULTS = {"answer": ANSWER,
                        "unreadable_details": []}}
 
 
+# Remplace l'appel au vrai LLM par le faux modèle.
 @pytest.fixture
 def model(monkeypatch):
     from medimaint import llm
@@ -76,6 +85,7 @@ def model(monkeypatch):
     return fake
 
 
+# Remplace la recherche par une liste d'extraits contrôlée par le test.
 @pytest.fixture
 def docs(monkeypatch):
     """Recherche simulée ; la liste est modifiable par le test."""
@@ -84,6 +94,7 @@ def docs(monkeypatch):
     from medimaint.rag import retriever
     found = [dict(DOC)]
 
+    # Renvoie la liste `found` au format LangChain, sans index ni encodeur.
     def search(self, query, *, run_manager=None):
         return [Document(page_content=d["text"], metadata={k: v for k, v in d.items() if k != "text"}) for d in found]
 
@@ -91,6 +102,7 @@ def docs(monkeypatch):
     return found
 
 
+# Appelle les fonctions du serveur MCP directement, sans réseau ; les appels sont enregistrés.
 @pytest.fixture
 def direct_mcp(monkeypatch):
     """Remplace le transport HTTP par un appel direct aux fonctions du serveur, jetons compris."""
@@ -100,6 +112,7 @@ def direct_mcp(monkeypatch):
                  "create_ticket": mcp_server.create}
     calls = []
 
+    # Même chemin qu'en réel : jeton émis puis relu, et refus convertis en MCPError.
     def call(tool, arguments, principal, timeout=15):
         calls.append((tool, json.loads(json.dumps(arguments))))
         try:
@@ -111,15 +124,18 @@ def direct_mcp(monkeypatch):
     return calls
 
 
+# Client de test de l'API, avec faux modèle, fausse recherche et MCP direct.
 @pytest.fixture
 def api(model, docs, direct_mcp):
     from fastapi.testclient import TestClient
 
     from medimaint.api import _failures, app
+    # Réinitialise le compteur d'échecs de connexion entre deux tests.
     _failures.clear()
     with TestClient(app) as client:
         client.headers.clear()
 
+        # Connexion d'un compte de démonstration ; renvoie l'en-tête Authorization à joindre aux requêtes.
         def login(username):
             token = client.post("/auth/login", json={"username": username, "password": os.environ["DEMO_PASSWORD"]})
             return {"Authorization": "Bearer " + token.json()["access_token"]}

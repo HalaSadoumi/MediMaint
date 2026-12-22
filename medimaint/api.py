@@ -54,8 +54,12 @@ from medimaint.security import (
 from medimaint.storage import get_store
 
 log = logging.getLogger("medimaint.api")
+# Refuse les images démesurées (protection contre les « bombes de décompression »).
 Image.MAX_IMAGE_PIXELS = 40_000_000
+# Horodatages des échecs de connexion récents, par identifiant (verrouillage après 5 échecs en 5 minutes).
 _failures: dict[str, deque] = defaultdict(deque)
+# Empreinte factice : un identifiant inconnu coûte le même temps de calcul qu'un vrai,
+# ce qui empêche de deviner quels comptes existent en mesurant le temps de réponse.
 _DUMMY_HASH = hash_password("compte-inexistant")
 
 
@@ -69,6 +73,7 @@ def purge() -> None:
         db.execute(delete(Conversation).where(Conversation.created_at < limit))
         db.execute(delete(Run).where(Run.created_at < limit))
         db.commit()
+    # Supprime aussi les états sauvegardés du graphe pour ces échanges.
     for run_id in old:
         graph.get_graph().checkpointer.delete_thread(run_id)
 
@@ -85,6 +90,8 @@ def warm_up() -> None:
         log.error("préchargement impossible : %s", exc)
 
 
+# Au démarrage : purge des données expirées, puis préchargement des modèles en arrière-plan
+# (l'API répond tout de suite, sans attendre la fin du chargement).
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     purge()
@@ -96,12 +103,14 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="MediMaint AI", version="1.0.0", lifespan=lifespan)
 
 
+# Tout refus d'accès non intercepté devient une réponse HTTP 403.
 @app.exception_handler(AccessDenied)
 async def _denied(_, exc: AccessDenied):
     return JSONResponse({"detail": str(exc)}, status_code=403)
 
 
 # --------------------------------------------------------------- authentification
+# Dépendance FastAPI : lit le jeton « Bearer », vérifie sa signature et relit les droits en base.
 def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
                  ) -> Principal:
     if credentials is None:
@@ -113,9 +122,11 @@ def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
         raise HTTPException(401, "Session invalide ou expirée.") from exc
 
 
+# Raccourci : un paramètre « user: UserDep » rend une route accessible aux seuls utilisateurs connectés.
 UserDep = Annotated[Principal, Depends(current_user)]
 
 
+# Dépendance réservée aux responsables (page Supervision).
 def manager(user: UserDep) -> Principal:
     if not user.is_manager:
         audit(user.username, "admin", "stats", False)
@@ -123,13 +134,16 @@ def manager(user: UserDep) -> Principal:
     return user
 
 
+# Longueurs bornées : un corps de requête énorme est refusé avant tout calcul.
 class Login(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=200)
 
 
+# Connexion : vérifie le mot de passe et renvoie un jeton de session (8 h) avec le profil.
 @app.post("/auth/login")
 def login(body: Login) -> dict:
+    # Oublie les échecs de plus de 5 minutes, puis bloque après 5 échecs récents.
     attempts = _failures[body.username]
     while attempts and time.time() - attempts[0] > 300:
         attempts.popleft()
@@ -137,6 +151,7 @@ def login(body: Login) -> dict:
         raise HTTPException(429, "Trop de tentatives. Réessayez dans quelques minutes.")
     with session() as db:
         user = db.get(User, body.username)
+    # Le mot de passe est vérifié même si le compte n'existe pas (voir _DUMMY_HASH).
     valid = verify_password(body.password, user.password_hash if user else _DUMMY_HASH) and user is not None
     audit(body.username, "login", "api", valid)
     if not valid:
@@ -161,12 +176,14 @@ def prepare_photo(data: bytes) -> bytes:
         image = ImageOps.exif_transpose(image).convert("RGB")
     except Exception as exc:
         raise HTTPException(422, "Photo illisible. Formats acceptés : JPEG, PNG, WebP.") from exc
+    # Réduction à 1024 px puis réencodage JPEG : moins de tokens envoyés au modèle, aucune métadonnée conservée.
     image.thumbnail((s.max_image_side, s.max_image_side))
     out = io.BytesIO()
     image.save(out, "JPEG", quality=88)
     return out.getvalue()
 
 
+# Conversation chiffrée avant stockage (purgée après 30 jours).
 def _save_conversation(user: Principal, result: dict, question: str) -> None:
     with session() as db:
         payload = encrypt(json.dumps({"question": question, "result": result}, ensure_ascii=False).encode()).decode()
@@ -174,11 +191,13 @@ def _save_conversation(user: Principal, result: dict, question: str) -> None:
         db.commit()
 
 
+# Contrôles communs à /ask et /ask/stream : longueur de la question, quota quotidien, photo.
 def _prepare_request(user: Principal, question: str, photo: UploadFile | None) -> tuple[str, str, str | None]:
     s, question = get_settings(), question.strip()
     if not 3 <= len(question) <= s.max_question_chars:
         raise HTTPException(422, f"La question doit contenir de 3 à {s.max_question_chars} caractères.")
     with session() as db:
+        # Nombre de demandes de cet utilisateur sur les dernières 24 h.
         used = db.scalar(select(func.count()).select_from(Run).where(
             Run.username == user.username, Run.created_at > now() - timedelta(days=1)))
     if used >= s.daily_requests_per_user:
@@ -186,15 +205,18 @@ def _prepare_request(user: Principal, question: str, photo: UploadFile | None) -
     run_id, photo_key = uuid.uuid4().hex, None
     if photo is not None:
         data = prepare_photo(photo.file.read(s.max_image_bytes + 1))
+        # La photo est chiffrée avant d'être écrite sur disque ou dans MinIO.
         photo_key = get_store().put(f"photos/{run_id}.bin", encrypt(data))
     return question, run_id, photo_key
 
 
+# Version simple : renvoie la réponse complète en une fois (utilisée par l'évaluation et WhatsApp).
 @app.post("/ask")
 def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
         photo: Annotated[UploadFile | None, File()] = None) -> dict:
     question, run_id, photo_key = _prepare_request(user, question, photo)
     try:
+        # Un index verrouillé par un autre processus donne 503 (service momentanément indisponible).
         result = graph.ask(run_id, user.username, question, equipment_id or None, photo_key)
     except index.IndexUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
@@ -211,6 +233,7 @@ def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: An
     """Même traitement que /ask, publié étape par étape (Server-Sent Events)."""
     question, run_id, photo_key = _prepare_request(user, question, photo)
 
+    # Générateur SSE : chaque événement est une ligne « data: {json} » suivie d'une ligne vide.
     def events():
         try:
             for event in graph.ask_events(run_id, user.username, question, equipment_id or None, photo_key):
@@ -227,6 +250,7 @@ def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: An
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+# Décision humaine sur un ticket proposé : approuver (avec l'empreinte du contenu vu), rejeter ou modifier.
 class Decision(BaseModel):
     action: Literal["approve", "reject", "edit"]
     content_sha256: str | None = None
@@ -234,6 +258,7 @@ class Decision(BaseModel):
     description: str = Field("", max_length=4000)
 
 
+# Reprend le graphe en pause ; seul l'auteur de la demande peut décider (sinon 404, sans rien révéler).
 @app.post("/runs/{run_id}/decision")
 def decide(run_id: str, body: Decision, user: UserDep) -> dict:
     if body.action == "edit" and not (body.title.strip() and body.description.strip()):
@@ -244,11 +269,13 @@ def decide(run_id: str, body: Decision, user: UserDep) -> dict:
         raise HTTPException(404, str(exc)) from exc
     with session() as db:
         row = db.get(Conversation, run_id)
+    # La conversation sauvegardée est mise à jour avec le résultat de la décision.
     question = json.loads(decrypt(row.payload.encode()))["question"] if row else ""
     _save_conversation(user, result, question)
     return result
 
 
+# Journal personnel : les 50 dernières conversations de l'utilisateur, déchiffrées à la lecture.
 @app.get("/conversations")
 def conversations(user: UserDep) -> list[dict]:
     with session() as db:
@@ -259,6 +286,7 @@ def conversations(user: UserDep) -> list[dict]:
 
 
 # ------------------------------------------------------------ équipements et MCP
+# Parc visible par l'utilisateur : seulement les équipements de ses groupes.
 @app.get("/equipment")
 def equipment(user: UserDep) -> list[dict]:
     with session() as db:
@@ -267,6 +295,7 @@ def equipment(user: UserDep) -> list[dict]:
             for e in rows if user.can_access([e.group])]
 
 
+# L'interface passe par le même serveur MCP que l'agent : les droits sont vérifiés au même endroit.
 def _mcp(tool: str, equipment_id: str, user: Principal) -> list[dict]:
     try:
         return mcp_client.call_tool(tool, {"equipment_id": equipment_id}, user)
@@ -276,17 +305,20 @@ def _mcp(tool: str, equipment_id: str, user: Principal) -> list[dict]:
         raise HTTPException(503, str(exc)) from exc
 
 
+# Historique FDA d'un équipement, pour la page Parc.
 @app.get("/equipment/{equipment_id}/history")
 def equipment_history(equipment_id: str, user: UserDep) -> list[dict]:
     return _mcp("get_equipment_history", equipment_id, user)
 
 
+# Tickets ouverts d'un équipement, pour la page Parc.
 @app.get("/equipment/{equipment_id}/tickets")
 def equipment_tickets(equipment_id: str, user: UserDep) -> list[dict]:
     return _mcp("get_open_tickets", equipment_id, user)
 
 
 # ------------------------------------------------- documents : contrôle à l'ouverture
+# Contrôle d'accès à chaque ouverture de document, audité. 404 plutôt que 403 : ne pas révéler qu'il existe.
 def _document(document_id: str, user: Principal) -> Document:
     with session() as db:
         doc = db.get(Document, document_id)
@@ -297,6 +329,7 @@ def _document(document_id: str, user: Principal) -> Document:
     return doc
 
 
+# Bibliothèque : seuls les documents des groupes de l'utilisateur sont listés.
 @app.get("/documents")
 def documents(user: UserDep) -> list[dict]:
     with session() as db:
@@ -306,11 +339,13 @@ def documents(user: UserDep) -> list[dict]:
              "licence": d.licence, "url": d.url} for d in rows if user.can_access(d.groups)]
 
 
+# PDF complet, après contrôle d'accès.
 @app.get("/documents/{document_id}/file")
 def document_file(document_id: str, user: UserDep) -> Response:
     return Response(get_store().get(_document(document_id, user).file_key), media_type="application/pdf")
 
 
+# Rendu d'une page du PDF en image, pour afficher la source exacte d'une citation.
 @app.get("/documents/{document_id}/pages/{page}")
 def document_page(document_id: str, page: int, user: UserDep) -> Response:
     import pymupdf
@@ -321,6 +356,7 @@ def document_page(document_id: str, page: int, user: UserDep) -> Response:
         return Response(pdf[page - 1].get_pixmap(dpi=100).tobytes("jpeg"), media_type="image/jpeg")
 
 
+# Image d'une figure extraite (rendu enregistré à l'ingestion).
 @app.get("/documents/{document_id}/elements/{element_id}/image")
 def element_image(document_id: str, element_id: str, user: UserDep) -> Response:
     _document(document_id, user)
@@ -331,6 +367,7 @@ def element_image(document_id: str, element_id: str, user: UserDep) -> Response:
     return Response(get_store().get(e.image_key), media_type="image/jpeg")
 
 
+# Texte exact d'un extrait cité, affiché dans le tiroir des sources de l'interface.
 @app.get("/documents/{document_id}/elements/{element_id}")
 def document_element(document_id: str, element_id: str, user: UserDep) -> dict:
     doc = _document(document_id, user)
@@ -342,6 +379,7 @@ def document_element(document_id: str, element_id: str, user: UserDep) -> dict:
             "publisher": doc.publisher, "licence": doc.licence, "url": doc.url, "has_image": bool(e.image_key)}
 
 
+# Profil de l'utilisateur connecté (nom, rôle, groupes), lu au démarrage de l'interface.
 @app.get("/me")
 def me(user: UserDep) -> dict:
     with session() as db:
@@ -350,11 +388,13 @@ def me(user: UserDep) -> dict:
 
 
 # --------------------------------------------------------------------- supervision
+# Point de contrôle sans authentification (Docker, start.ps1) : ne révèle aucune donnée.
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "llm_provider": llm.provider(), "index_ready": bool(index.state().get("active"))}
 
 
+# Supervision (responsables) : volumes, statuts, latences, consommation et derniers accès refusés.
 @app.get("/stats")
 def stats(_: Annotated[Principal, Depends(manager)]) -> dict:
     with session() as db:
@@ -367,6 +407,7 @@ def stats(_: Annotated[Principal, Depends(manager)]) -> dict:
         by_status[r.status] += 1
     return {"runs": len(runs), "errors": sum(bool(r.error) for r in runs), "by_status": by_status,
             "latency_median_s": statistics.median(latencies) if latencies else None,
+            # p95 : 95 % des demandes ont été traitées en moins de ce temps.
             "latency_p95_s": latencies[min(len(latencies) - 1, int(len(latencies) * .95))] if latencies else None,
             "llm_calls": sum(r.llm_calls for r in runs), "tokens": sum(r.tokens for r in runs),
             "versions": graph.run_versions(),
@@ -375,11 +416,15 @@ def stats(_: Annotated[Principal, Depends(manager)]) -> dict:
 
 
 # ------------------------------------------------------------------ interface web
+# Interface web statique (HTML, CSS, JavaScript sans dépendance externe), servie par l'API elle-même.
 WEB = Path(__file__).resolve().parents[1] / "web"
+# Content Security Policy : le navigateur n'exécute que les scripts et styles servis par MediMaint,
+# et refuse d'afficher l'application dans un cadre (protection contre le clickjacking).
 CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
+# En-têtes de sécurité ajoutés à toutes les réponses.
 @app.middleware("http")
 async def security_headers(request, call_next):
     response = await call_next(request)
@@ -389,6 +434,7 @@ async def security_headers(request, call_next):
     return response
 
 
+# L'adresse racine renvoie vers l'interface web.
 @app.get("/", include_in_schema=False)
 def home() -> RedirectResponse:
     return RedirectResponse("/app/")

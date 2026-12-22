@@ -1,32 +1,40 @@
 # Déploiement complet : PostgreSQL, MinIO, Qdrant, MCP, API et interface web (port 8010), MLflow.
 # Prévoir 12 Go de RAM au moins. Sur un PC de 8 Go, utiliser start.ps1 (stockage local, sans Docker).
+
+# Bloc commun réutilisé par les services de l'application (ancre YAML &app, insérée plus bas avec <<: *app).
 x-app: &app
-  build: .
+  build: .                      # image construite à partir du Dockerfile du projet
   image: medimaint-ai:1.0.0
-  env_file: .env
+  env_file: .env                # secrets et clés (Groq, JWT...) lus dans le fichier .env
   environment: &env
+    # Ces variables basculent l'application du stockage local vers les vrais services du réseau Docker.
+    # ${DEMO_PASSWORD:?...} : Docker refuse de démarrer si le secret n'a pas été généré par scripts.setup.
     DATABASE_URL: postgresql+psycopg://medimaint:${DEMO_PASSWORD:?lancer scripts.setup}@postgres:5432/medimaint
     QDRANT_URL: http://qdrant:6333
     MINIO_ENDPOINT: minio:9000
     MINIO_ACCESS_KEY: medimaint
     MCP_URL: http://mcp:8766/mcp
     API_URL: http://api:8010
-  restart: unless-stopped
+  restart: unless-stopped       # redémarre automatiquement après une panne
 
 services:
+  # Base de données des métadonnées (utilisateurs, documents, tickets, audit).
   postgres:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: medimaint
       POSTGRES_PASSWORD: ${DEMO_PASSWORD}
       POSTGRES_DB: medimaint
-    volumes: [postgres:/var/lib/postgresql/data]
+    volumes: [postgres:/var/lib/postgresql/data]     # données conservées entre deux redémarrages
+    # « prête » seulement quand PostgreSQL accepte les connexions : les autres services l'attendent.
     healthcheck: {test: ["CMD-SHELL", "pg_isready -U medimaint"], interval: 5s, retries: 20}
 
+  # Base vectorielle (index texte et images).
   qdrant:
     image: qdrant/qdrant:v1.20.2
     volumes: [qdrant:/qdrant/storage]
 
+  # Stockage objet compatible S3 : PDF, figures et photos chiffrées.
   minio:
     image: minio/minio:RELEASE.2025-09-07T16-13-09Z
     command: server /data
@@ -38,32 +46,36 @@ services:
   # Télécharge le corpus, remplit la base et construit l'index, puis s'arrête.
   init:
     <<: *app
-    command: python -m scripts.setup --skip-env
+    command: python -m scripts.setup --skip-env       # --skip-env : les secrets viennent de l'environnement
+    # ./models monté en lecture seule : réutilise le reranker adapté entraîné sur le PC.
     volumes: [data:/app/data, models:/models, "./models:/app/models:ro"]
     depends_on:
       postgres: {condition: service_healthy}
       qdrant: {condition: service_started}
       minio: {condition: service_started}
-    restart: on-failure:3
+    restart: on-failure:3                             # 3 essais au plus (téléchargements)
 
+  # Serveur MCP de maintenance (historique, tickets).
   mcp:
     <<: *app
     command: python -m medimaint.mcp_server
     environment:
       <<: *env
-      MCP_HOST: 0.0.0.0
+      MCP_HOST: 0.0.0.0           # écoute sur le réseau Docker (non publié sur la machine hôte)
     volumes: [data:/app/data]
     depends_on:
       init: {condition: service_completed_successfully}
 
+  # API et interface web.
   api:
     <<: *app
     command: uvicorn medimaint.api:app --host 0.0.0.0 --port 8010
-    ports: ["127.0.0.1:8010:8010"]
+    ports: ["127.0.0.1:8010:8010"]    # accessible uniquement depuis la machine elle-même
     volumes: [data:/app/data, models:/models, "./models:/app/models:ro"]
     depends_on:
       mcp: {condition: service_started}
 
+  # Client WhatsApp : démarré seulement avec « docker compose --profile whatsapp up ».
   whatsapp:
     <<: *app
     command: uvicorn medimaint.whatsapp:app --host 0.0.0.0 --port 8020
@@ -71,6 +83,7 @@ services:
     profiles: [whatsapp]
     depends_on: [api]
 
+  # Interface MLflow (suivi des entraînements et évaluations) : « docker compose --profile mlops up ».
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.4.0
     command: mlflow server --host 0.0.0.0 --backend-store-uri sqlite:////mlflow/mlflow.db
@@ -78,4 +91,5 @@ services:
     volumes: ["./mlflow.db:/mlflow/mlflow.db"]
     profiles: [mlops]
 
+# Volumes nommés : données persistantes gérées par Docker.
 volumes: {postgres: , qdrant: , minio: , data: , models: }

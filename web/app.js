@@ -2,18 +2,22 @@
 import { icon, TYPE_NAMES } from "./icons.js";
 
 const root = document.getElementById("root");
+// État global de l'application. Le jeton est gardé dans sessionStorage : il disparaît à la fermeture de l'onglet.
 const state = { token: sessionStorage.getItem("mm-token"), user: null, equipment: [], documents: {}, chat: [] };
 const FAMILIES = ["Oxygénothérapie et assistance respiratoire", "Néonatalogie et surveillance"];
+// Étapes du graphe LangGraph affichées pendant le traitement (noms des nœuds côté serveur, libellés affichés).
 const STEPS = [
   ["check_access", "Accès"], ["analyze", "Analyse"], ["retrieve", "Recherche"], ["consult_history", "Historique MCP"],
   ["generate", "Rédaction"], ["verify", "Vérification"], ["respond", "Réponse"], ["prepare_ticket", "Bon de travail"],
 ];
+// Tampon affiché sur chaque réponse selon son statut.
 const STATUS = {
   answered: { stamp: "Sourcé", tone: "ok", label: "Réponse établie par les sources" },
   needs_clarification: { stamp: "À préciser", tone: "warn", label: "Une précision est nécessaire" },
   abstained: { stamp: "Abstention", tone: "mute", label: "Pas de réponse fiable" },
   refused: { stamp: "Refusé", tone: "bad", label: "Hors de votre périmètre" },
 };
+// Questions d'exemple proposées sur l'écran d'accueil (avec l'équipement à présélectionner, s'il y en a un).
 const EXAMPLES = [
   ["Le concentrateur émet un fort claquement, que vérifier ?", null],
   ["Aucun débit en sortie. Consulte l'historique et prépare un ticket.", "CONC-AIRSEP"],
@@ -22,6 +26,8 @@ const EXAMPLES = [
 ];
 
 // ------------------------------------------------------------------------ outils DOM
+// Crée un élément HTML. Le texte passe toujours par textContent ou createTextNode, jamais par innerHTML :
+// un contenu reçu (réponse du modèle, document) ne peut donc pas exécuter de script.
 function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props || {})) {
@@ -66,6 +72,7 @@ function richText(text) {
   return box;
 }
 
+// Petit message temporaire en bas de l'écran (succès ou erreur).
 function toast(message, tone = "bad") {
   const node = h("div", { class: `toast ${tone}`, role: "status" }, icon(tone === "ok" ? "shield" : "warning"), message);
   document.body.append(node);
@@ -73,9 +80,11 @@ function toast(message, tone = "bad") {
   setTimeout(() => node.remove(), 4800);
 }
 
+// Accélère l'animation ECG de l'en-tête pendant un traitement.
 function pulse(busy) { document.body.classList.toggle("busy", busy); }
 
 // ------------------------------------------------------------------------------ API
+// Appel à l'API avec le jeton de session ; transforme les erreurs HTTP en messages lisibles.
 async function api(path, { method = "GET", body, form, raw } = {}) {
   const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
   if (body) headers["Content-Type"] = "application/json";
@@ -85,6 +94,7 @@ async function api(path, { method = "GET", body, form, raw } = {}) {
   } catch {
     throw new Error("L'API est injoignable. Vérifiez que MediMaint est démarré.");
   }
+  // Jeton expiré ou révoqué : retour à l'écran de connexion.
   if (response.status === 401 && state.token) { logout(); throw new Error("Session expirée : reconnectez-vous."); }
   if (!response.ok) {
     let detail = `Erreur ${response.status}`;
@@ -94,11 +104,13 @@ async function api(path, { method = "GET", body, form, raw } = {}) {
   return raw ? response : response.json();
 }
 
+// Les images protégées exigent le jeton : on les télécharge, puis on les affiche via une URL locale (blob:).
 async function imageURL(path) {
   const response = await api(path, { raw: true });
   return URL.createObjectURL(await response.blob());
 }
 
+// Lit le flux Server-Sent Events de /ask/stream et produit un objet par événement « data: {...} ».
 async function* streamAsk(form) {
   const response = await api("/ask/stream", { method: "POST", form, raw: true });
   const reader = response.body.getReader();
@@ -109,6 +121,7 @@ async function* streamAsk(form) {
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
     let cut;
+    // Un événement se termine par une ligne vide ; un morceau reçu peut contenir une partie d'événement seulement.
     while ((cut = buffer.indexOf("\n\n")) >= 0) {
       const chunk = buffer.slice(0, cut).trim();
       buffer = buffer.slice(cut + 2);
@@ -118,12 +131,14 @@ async function* streamAsk(form) {
 }
 
 // --------------------------------------------------------------------- connexion
+// Déconnexion : efface le jeton et la conversation affichée.
 function logout() {
   sessionStorage.removeItem("mm-token");
   Object.assign(state, { token: null, user: null, chat: [] });
   renderLogin();
 }
 
+// Dessin décoratif (plan technique) de l'écran de connexion : SVG fixe écrit dans le code, sans contenu externe.
 function blueprintDrawing() {
   const wrap = h("div", { class: "blueprint-art", "aria-hidden": "true" });
   wrap.innerHTML = `<svg viewBox="0 0 420 420" fill="none" stroke="currentColor" stroke-width="2"
@@ -141,6 +156,7 @@ function blueprintDrawing() {
   return wrap;
 }
 
+// Écran de connexion, avec les comptes de démonstration en un clic.
 function renderLogin() {
   pulse(false);
   const accounts = [["amina", "Technicienne · respiratoire"], ["karim", "Technicien · néonatalogie"],
@@ -182,6 +198,7 @@ function renderLogin() {
 }
 
 // ------------------------------------------------------------------- squelette
+// Après la connexion : charge le profil, le parc et la liste des documents autorisés, puis affiche la page demandée.
 async function boot() {
   try {
     state.user = await api("/me");
@@ -197,12 +214,14 @@ async function boot() {
   route();
 }
 
+// Pages de l'application : clé de l'adresse (#/clé), titre, icône et fonction d'affichage.
 const PAGES = {
   assistant: ["Assistant", "chat", pageAssistant], parc: ["Parc", "fleet", pagePark],
   bibliotheque: ["Bibliothèque", "library", pageLibrary], journal: ["Journal", "journal", pageJournal],
   supervision: ["Supervision", "shield", pageSupervision],
 };
 
+// Squelette commun : barre latérale de navigation, en-tête avec tracé ECG, puis le contenu de la page.
 function shell(active, content) {
   const pages = Object.entries(PAGES).filter(([key]) => key !== "supervision" || state.user.role === "responsable");
   return h("div", { class: "shell" },
@@ -220,6 +239,7 @@ function shell(active, content) {
       content));
 }
 
+// Tracé ECG animé de l'en-tête (décoratif).
 function ecg() {
   const box = h("div", { class: "ecg", title: "Pouls de MediMaint : il s'accélère pendant le traitement" });
   box.innerHTML = `<svg viewBox="0 0 240 40" preserveAspectRatio="none"><path d="M0 22h40l6-12 8 24 6-16 4 6h36l6-12 8 24
@@ -227,6 +247,7 @@ function ecg() {
   return box;
 }
 
+// Navigation par l'adresse (#/assistant, #/parc...) ; la Supervision est réservée aux responsables.
 function route() {
   if (!state.user) return;
   const key = (location.hash.match(/^#\/(\w+)/) || [])[1];
@@ -238,8 +259,10 @@ function route() {
 window.addEventListener("hashchange", route);
 
 // --------------------------------------------------------------- choix d'équipement
+// Équipement du parc correspondant à un identifiant.
 function typeOf(id) { return state.equipment.find((e) => e.id === id); }
 
+// Fenêtre de choix de l'équipement, regroupé par famille.
 function equipmentPicker(current, onPick) {
   const dialog = h("dialog", { class: "picker" });
   const close = () => { dialog.close(); dialog.remove(); };
@@ -260,6 +283,7 @@ function equipmentPicker(current, onPick) {
 }
 
 // ------------------------------------------------------------------------ assistant
+// Page Assistant : fil de questions-réponses et zone de saisie (texte, photo, équipement).
 function pageAssistant(page) {
   let equipmentId = null, photo = null;
   const thread = h("div", { class: "thread" });
@@ -275,6 +299,7 @@ function pageAssistant(page) {
   const text = h("textarea", { rows: 1, maxlength: 2000, placeholder: "Décrivez le symptôme, posez une question, ou déposez une photo…", "aria-label": "Question" });
   const file = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", capture: "environment", hidden: true });
   const preview = h("div", { class: "preview", hidden: true });
+  // Photo jointe par le bouton appareil photo, un coller (Ctrl+V) ou un glisser-déposer.
   const setPhoto = (blob) => {
     if (!blob) return;
     if (blob.size > 8 * 1024 * 1024) return toast("Photo trop volumineuse (8 Mo maximum).");
@@ -296,6 +321,7 @@ function pageAssistant(page) {
     h("div", { class: "composer-row" },
       h("button", { class: "icon-btn camera", type: "button", title: "Joindre une photo", "aria-label": "Joindre une photo", onclick: () => file.click() }, icon("camera")),
       text, file, send));
+  // Envoi : la question part en flux SSE ; chaque étape terminée allume le suivi, puis la réponse remplace le suivi.
   composer.addEventListener("submit", async (event) => {
     event.preventDefault();
     const question = text.value.trim() || (photo ? "Identifie cet équipement et indique les vérifications documentées utiles." : "");
@@ -328,10 +354,12 @@ function pageAssistant(page) {
     }
   });
 
+  // Glisser-déposer d'une photo sur la page.
   ["dragenter", "dragover"].forEach((t) => page.addEventListener(t, (e) => { e.preventDefault(); page.classList.add("dropping"); }));
   ["dragleave", "drop"].forEach((t) => page.addEventListener(t, (e) => { e.preventDefault(); page.classList.remove("dropping"); }));
   page.addEventListener("drop", (e) => setPhoto([...e.dataTransfer.files].find((f) => f.type.startsWith("image/"))));
 
+  // Premier affichage : message d'accueil et exemples ; sinon, on réaffiche la conversation en cours.
   if (!state.chat.length) {
     thread.append(h("section", { class: "welcome" },
       h("p", { class: "eyebrow", text: `Bonjour ${state.user.full_name.split(" ")[0]}` }),
@@ -347,6 +375,7 @@ function pageAssistant(page) {
   text.focus();
 }
 
+// Bulle de la question posée (heure, équipement, photo éventuelle).
 function questionCard(item) {
   const e = typeOf(item.equipmentId);
   return h("article", { class: "q-card" },
@@ -356,6 +385,7 @@ function questionCard(item) {
     h("p", { text: item.question }));
 }
 
+// Suivi de progression : les étapes s'allument au fil des événements réellement reçus du serveur.
 function progressTrack(hasPhoto) {
   const items = new Map();
   const list = h("ol", { class: "steps" }, STEPS.map(([key, label]) => {
@@ -389,16 +419,19 @@ function progressTrack(hasPhoto) {
 }
 
 // --------------------------------------------------------------------- réponses
+// Titre court d'un document pour l'affichage.
 function docLabel(id) {
   const d = state.documents[id];
   return d ? d.title.replace(/^(Module technique|Aide-mémoire|Corrigé de mise en situation) - /, "") : id;
 }
 
+// Bloc facultatif d'une réponse (observations, hypothèses, points à vérifier).
 function section(title, tone, items) {
   return items && items.length ? h("section", { class: `facet ${tone}` }, h("h3", { text: title }),
     h("ul", {}, items.map((i) => h("li", { text: i })))) : null;
 }
 
+// Carte réponse : tampon, texte, facettes, citations cliquables, incidents FDA, bon de travail, métriques.
 function answerCard(result) {
   const r = result.response;
   const s = STATUS[r.status];
@@ -429,6 +462,7 @@ function answerCard(result) {
   return card;
 }
 
+// Frise des incidents FDA comparables, avec rappel qu'ils ne décrivent pas l'appareil de l'utilisateur.
 function incidents(history) {
   const details = h("details", { class: "incidents" },
     h("summary", {}, icon("journal"), `Incidents comparables · ${history.length} rapports publics FDA`),
@@ -439,6 +473,8 @@ function incidents(history) {
   return details;
 }
 
+// Bon de travail. Si le texte est modifié, « Approuver » est bloqué jusqu'à l'enregistrement de la nouvelle
+// version : on n'approuve jamais un autre texte que celui affiché.
 function workOrder(result, card) {
   const done = result.ticket && ["created", "already_created"].includes(result.ticket.status);
   const p = result.response.proposed_action;
@@ -463,6 +499,7 @@ function workOrder(result, card) {
     note.textContent = changed ? "Texte modifié : enregistrez-le, puis approuvez la nouvelle version." : "Rien n'est créé avant votre approbation du texte exact ci-dessus.";
   };
   title.addEventListener("input", sync); desc.addEventListener("input", sync); sync();
+  // Envoie la décision (approuver avec l'empreinte du contenu, modifier ou rejeter) puis réaffiche la carte.
   const decide = async (body) => {
     for (const b of [approve, save, reject]) b.disabled = true;
     try {
@@ -484,6 +521,7 @@ function workOrder(result, card) {
 }
 
 // ------------------------------------------------------------------ tiroir source
+// Tiroir des sources : extrait exact, figure éventuelle et rendu de la vraie page du PDF.
 async function openSource(c) {
   const drawer = h("dialog", { class: "drawer" });
   const close = () => drawer.close();
@@ -510,6 +548,7 @@ async function openSource(c) {
 }
 
 // ------------------------------------------------------------------------- parc
+// Page Parc : équipements autorisés ; un clic affiche tickets ouverts et incidents (via le serveur MCP).
 function pagePark(page) {
   const detail = h("aside", { class: "detail card paper" }, h("p", { class: "fine", text: "Choisissez un appareil pour voir ses tickets et les incidents comparables." }));
   const show = async (e, button) => {
@@ -540,6 +579,7 @@ function pagePark(page) {
 }
 
 // ------------------------------------------------------------------ bibliothèque
+// Page Bibliothèque : documents autorisés, avec éditeur et licence.
 function pageLibrary(page) {
   const docs = state.documentList;
   const search = h("input", { type: "search", placeholder: "Filtrer : concentrateur, AirSep, OMS…", "aria-label": "Filtrer les documents" });
@@ -556,6 +596,7 @@ function pageLibrary(page) {
   page.append(h("div", { class: "library-head" }, h("p", { class: "lede", text: `${docs.length} documents accessibles avec votre profil, tous publiés par leur éditeur et vérifiés par empreinte.` }), search), shelf);
 }
 
+// Liseuse : affiche une page du PDF, avec navigation page par page.
 async function viewer(d) {
   let pageNo = 1;
   const img = h("img", { alt: "" });
@@ -581,6 +622,7 @@ async function viewer(d) {
 }
 
 // ------------------------------------------------------------------------ journal
+// Page Journal : dernières conversations de l'utilisateur.
 async function pageJournal(page) {
   page.append(h("div", { class: "loading", text: "Lecture du journal chiffré…" }));
   try {
@@ -597,6 +639,7 @@ async function pageJournal(page) {
 }
 
 // -------------------------------------------------------------------- supervision
+// Page Supervision (responsables) : volumes, statuts, latences, versions et accès refusés.
 async function pageSupervision(page) {
   page.append(h("div", { class: "loading", text: "Calcul des indicateurs…" }));
   try {
@@ -627,4 +670,5 @@ async function pageSupervision(page) {
 
 // ------------------------------------------------------------------------ démarrage
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) document.body.classList.add("calm");
+// Démarrage : session existante -> application ; sinon écran de connexion.
 if (state.token) boot(); else renderLogin();

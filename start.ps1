@@ -1,6 +1,6 @@
 # Demarre MediMaint AI en local (MCP + API, qui sert aussi l'interface web). Ctrl+C arrete les trois services.
 # (Commentaires sans accents : Windows PowerShell 5.1 lit ce fichier dans l'encodage ANSI.)
-param([switch]$WhatsApp, [switch]$Telegram)     # -WhatsApp (port 8020) / -Telegram : demarre aussi ce client
+param([switch]$Telegram)     # -Telegram : demarre aussi le bot Telegram
 # Toute erreur arrete le script au lieu de continuer silencieusement.
 $ErrorActionPreference = "Stop"
 # Se place dans le dossier du projet, quel que soit le dossier d'ou le script est lance.
@@ -24,7 +24,6 @@ $services = @(
 )
 # Le bot Telegram n'ouvre aucun port : il interroge lui-meme les serveurs de Telegram.
 if ($Telegram) { $services += , @("-m", "medimaint.telegram") }
-if ($WhatsApp) { $services += , @("-m", "uvicorn", "medimaint.whatsapp:app", "--port", "8020", "--log-level", "warning") }
 $processes = @()
 try {
     # Chaque service tourne dans son propre processus, dans cette meme fenetre.

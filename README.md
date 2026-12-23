@@ -50,7 +50,7 @@ Les PDF et les photos ne sont pas versionnés : `corpus.download` les récupère
 ## Architecture
 
 ```text
-Web / Telegram / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
+Web / Telegram -> FastAPI    (JWT, RBAC, quotas) -> LangGraph
                                                          |-- RAG : Qdrant (texte + images) -> RRF -> reranker
                                                          |-- VLM Qwen 3.8 27B via Groq
                                                          `-- client MCP -> serveur MCP (droits revérifiés)
@@ -66,8 +66,7 @@ Web / Telegram / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
 | `corpus/`, `training/`, `evaluation/` | sources, adaptation du reranker, 150 scénarios |
 | `medimaint/voice.py`, `web/voice.js` | conversation vocale avec l'avatar Maïa ([fonctionnement](docs/8_voix_avatar.md)) |
 | `medimaint/telegram.py` | client Telegram facultatif, sans port ouvert ([mise en route](docs/5_telegram.md)) |
-| `medimaint/whatsapp.py` | client WhatsApp facultatif ([mise en route](docs/4_whatsapp.md)) |
-| `docs/` | cadrage, fiche de limites, scénario de soutenance, WhatsApp, Telegram, [MCP Inspector](docs/6_mcp_inspector.md), [LangSmith](docs/7_langsmith.md), [voix et avatar](docs/8_voix_avatar.md) |
+| `docs/` | cadrage, fiche de limites, scénario de soutenance, Telegram, [MCP Inspector](docs/6_mcp_inspector.md), [LangSmith](docs/7_langsmith.md), [voix et avatar](docs/8_voix_avatar.md) |
 
 ## Évaluer et adapter
 
@@ -90,7 +89,7 @@ Les résultats mesurés sont dans [evaluation/RAPPORT.md](evaluation/RAPPORT.md)
 
 ## Déploiement complet
 
-`docker compose up --build` démarre PostgreSQL, MinIO, Qdrant, le serveur MCP, l'API et l'interface. Prévoir au moins 12 Go de RAM ; sur un PC de 8 Go, utiliser `start.ps1`. Options : `--profile mlops` (MLflow), `--profile telegram` et `--profile whatsapp`.
+`docker compose up --build` démarre PostgreSQL, MinIO, Qdrant, le serveur MCP, l'API et l'interface. Prévoir au moins 12 Go de RAM ; sur un PC de 8 Go, utiliser `start.ps1`. Options : `--profile mlops` (MLflow) et `--profile telegram`.
 
 ## Problèmes fréquents
 

@@ -24,7 +24,6 @@ def ensure_env() -> None:
                        ("APPROVAL_SECRET", lambda: secrets.token_urlsafe(48)),
                        ("DATA_KEY", lambda: Fernet.generate_key().decode()),
                        ("DEMO_PASSWORD", lambda: secrets.token_urlsafe(9)),
-                       ("WHATSAPP_VERIFY_TOKEN", lambda: secrets.token_urlsafe(24)),
                        ("MINIO_SECRET_KEY", lambda: secrets.token_urlsafe(24))):
         # Variable absente ou vide : on la remplit (ligne « NOM= » existante) ou on l'ajoute à la fin.
         if not re.search(rf"^{name}=.+$", text, re.MULTILINE):

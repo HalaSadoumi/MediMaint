@@ -83,14 +83,6 @@ services:
     profiles: [telegram]
     depends_on: [api]
 
-  # Client WhatsApp : démarré seulement avec « docker compose --profile whatsapp up ».
-  whatsapp:
-    <<: *app
-    command: uvicorn medimaint.whatsapp:app --host 0.0.0.0 --port 8020
-    ports: ["127.0.0.1:8020:8020"]
-    profiles: [whatsapp]
-    depends_on: [api]
-
   # Interface MLflow (suivi des entraînements et évaluations) : « docker compose --profile mlops up ».
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.4.0

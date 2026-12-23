@@ -243,7 +243,7 @@ def _prepare_request(user: Principal, question: str, photo: UploadFile | None) -
     return question, run_id, photo_key
 
 
-# Version simple : renvoie la réponse complète en une fois (utilisée par l'évaluation et WhatsApp).
+# Version simple : renvoie la réponse complète en une fois (utilisée par l'évaluation et le bot Telegram).
 @app.post("/ask")
 def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
         photo: Annotated[UploadFile | None, File()] = None) -> dict:

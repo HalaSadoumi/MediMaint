@@ -23,4 +23,4 @@ Avant de commencer : lancer `start.ps1`, se connecter, poser une question pour c
 - **Pourquoi le modèle ne choisit-il pas les outils ?** C'est la protection principale contre l'injection indirecte.
 - **Comment prouver qu'un ticket a été approuvé ?** Jeton signé contenant l'utilisateur et l'empreinte du texte, vérifié côté serveur MCP.
 - **Les données sont-elles réelles ?** Oui, sauf les comptes, l'inventaire et les tickets.
-- **Pourquoi Telegram plutôt que WhatsApp ?** Le bot fonctionne en long polling : aucun serveur exposé sur Internet, pas de validation d'entreprise chez Meta. Le client WhatsApp reste disponible et testé avec un faux serveur Meta.
+- **Pourquoi Telegram plutôt que WhatsApp ?** Le bot fonctionne en long polling : aucun serveur exposé sur Internet, pas de validation d'entreprise chez Meta. Le client WhatsApp a été abandonné : l'API de Meta est bloquée par le pare-feu du réseau utilisé et exige un tunnel public.

@@ -1,4 +1,4 @@
-# Image unique de MediMaint AI : sert à la fois pour l'API, le serveur MCP, WhatsApp et l'initialisation.
+# Image unique de MediMaint AI : sert à la fois pour l'API, le serveur MCP, le bot Telegram et l'initialisation.
 # Base Python 3.12 allégée (Debian « slim »).
 FROM python:3.12-slim
 # Copie l'exécutable uv (gestionnaire de dépendances) depuis son image officielle, en version figée.

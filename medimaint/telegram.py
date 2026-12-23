@@ -16,13 +16,36 @@ import httpx
 from medimaint.agent.graph import principal_of
 from medimaint.config import get_settings
 from medimaint.security import issue_access_token
-from medimaint.whatsapp import HELP, format_result
 
 log = logging.getLogger("medimaint.telegram")
 # L'URL des appels contient le jeton du bot : httpx ne doit pas la journaliser.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 # Un message Telegram fait 4096 caractères au plus : les réponses longues sont découpées.
 TEXT_LIMIT = 4000
+# Message d'aide renvoyé pour « /start », « bonjour »... ou pour un type de message non pris en charge.
+HELP = ("Posez une question de maintenance ou envoyez une photo avec une légende.\n"
+        "Pour l'historique ou un ticket, commencez par l'identifiant de l'équipement, par exemple :\n"
+        "CONC-AIRSEP aucun débit, prépare un ticket")
+
+
+# Met en forme la réponse de l'agent en texte brut (Telegram n'interprète pas le Markdown sans parse_mode) :
+# la réponse, puis les blocs facultatifs (photo, hypothèses, incertitudes), les sources et l'avertissement.
+def format_result(result: dict) -> str:
+    r = result["response"]
+    lines = [r["answer"]]
+    # Question de clarification posée par l'agent quand la demande est ambiguë.
+    if r["clarification_question"]:
+        lines.append(f"\n{r['clarification_question']}")
+    # Blocs affichés seulement s'ils contiennent quelque chose.
+    for title, items in (("Observé sur la photo", r["visual_observations"]),
+                         ("Hypothèses non confirmées", r["hypotheses"]), ("À vérifier", r["uncertainties"])):
+        if items:
+            lines.append(f"\n{title}\n" + "\n".join(f"- {x}" for x in items))
+    # Sources : document et page de chaque passage cité, pour que le technicien puisse vérifier.
+    if r["citations"]:
+        lines.append("\nSources\n" + "\n".join(f"- {c['document_id']}, page {c['page']}" for c in r["citations"]))
+    # L'avertissement (aide documentaire, vérification par un technicien habilité) termine toujours le message.
+    return "\n".join(lines) + f"\n\n{result['disclaimer']}"
 
 
 def allowed_users() -> dict[int, str]:
@@ -79,7 +102,7 @@ class Telegram:
         result = response.json()
         ticket = result.get("ticket")
         if not decision:
-            self.text(chat, format_result(result, markup=False))
+            self.text(chat, format_result(result))
         elif ticket:
             self.text(chat, f"Ticket {ticket['id']} créé." if "id" in ticket else ticket["detail"])
         elif not result["awaiting_approval"]:

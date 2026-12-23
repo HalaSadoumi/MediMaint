@@ -53,13 +53,6 @@ class Settings(BaseSettings):
     mcp_host: str = "127.0.0.1"
     mcp_port: int = 8766
     mcp_url: str = "http://127.0.0.1:8766/mcp"
-    # Client WhatsApp (API Cloud officielle de Meta) ; voir docs/4_whatsapp.md.
-    whatsapp_token: SecretStr = SecretStr("")
-    whatsapp_app_secret: SecretStr = SecretStr("")      # vérifie la signature des webhooks
-    whatsapp_verify_token: SecretStr = SecretStr("")    # vérifie l'abonnement au webhook
-    whatsapp_phone_number_id: str = ""
-    whatsapp_users: str = ""                            # liste blanche « numéro:compte,numéro:compte »
-    whatsapp_api_version: str = "v23.0"     # reprendre la version affichée dans la console Meta
     # Client Telegram (Bot API officielle) ; voir docs/5_telegram.md.
     telegram_token: SecretStr = SecretStr("")           # jeton donné par @BotFather
     telegram_users: str = ""                            # liste blanche « identifiant:compte,identifiant:compte »

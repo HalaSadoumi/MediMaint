@@ -68,3 +68,19 @@ def test_telegram_voice_message(telegram, heard, model):
     push({"message": {"from": {"id": 111222333}, "chat": {"id": 444555666}, "voice": {"file_id": "vocal1"}}})
     texts = [p["text"] for m, p in sent if m == "sendMessage"]
     assert texts[0].startswith("Compris :") and any("page 14" in t for t in texts) and heard
+
+
+# Chaque page a son propre historique : les échanges avec Maïa sont rangés à part, et effaçables par leur auteur.
+def test_conversation_history_is_separate_and_erasable(api):
+    amina = api.login("amina")
+    q = "Le concentrateur ne délivre aucun débit, que vérifier ?"
+    api.post("/ask/stream", data={"question": q}, headers=amina).read()                          # page Assistant
+    api.post("/ask/stream", data={"question": q, "channel": "conversation"}, headers=amina).read()   # page Conversation
+    assert api.post("/ask/stream", data={"question": q, "channel": "autre"}, headers=amina).status_code == 422
+    voice = api.get("/conversations?channel=conversation", headers=amina).json()
+    assert len(voice) == 1 and voice[0]["channel"] == "conversation"
+    assert len(api.get("/conversations", headers=amina).json()) == 2                 # le Journal montre tout
+    assert api.get("/conversations?channel=conversation", headers=api.login("leila")).json() == []
+    assert api.delete("/conversations?channel=conversation", headers=amina).json() == {"deleted": 1}
+    remaining = api.get("/conversations", headers=amina).json()
+    assert [r["channel"] for r in remaining] == ["assistant"]

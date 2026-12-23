@@ -391,6 +391,32 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .voice-thread { max-width: none; }
 .voice-empty { padding: 2rem; border-radius: 18px; border: 1px dashed var(--line); color: #a9bcc9; }
 
+
+/* Commandes vocales : micro et bouton « Arrêter Maïa » (visible seulement pendant qu'elle parle). */
+.voice-controls { display: flex; gap: .8rem; align-items: center; justify-content: center; flex-wrap: wrap; }
+.voice-stop { color: #fff; background: var(--bad); border-color: var(--bad); border-radius: 999px; padding: .7rem 1.1rem;
+  animation: rise .2s ease; }
+.voice-stop:hover { background: #c94534; }
+.voice-stop .icon { width: 1.1em; height: 1.1em; }
+
+/* Colonne de droite : onglets « En cours » / « Historique ». */
+.voice-panel { display: grid; gap: 1rem; min-width: 0; }
+.tabs { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: .6rem; }
+.tab { display: inline-flex; gap: .45rem; align-items: center; padding: .55rem .95rem; border-radius: 999px; border: 1px solid transparent;
+  background: transparent; color: #a9bcc9; cursor: pointer; font-weight: 600; }
+.tab:hover { color: #fff; background: rgba(79, 209, 232, .08); }
+.tab.active { color: var(--ink); background: var(--cyan); }
+.tabs .btn.small { margin-left: auto; }
+.btn.small { padding: .45rem .8rem; font-size: .85rem; border-radius: 10px; }
+.btn.ghost.small { color: #cfe3ee; }
+.btn.danger { color: #ffb4a8; }
+.voice-history { display: grid; gap: 1rem; }
+.history-head { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.history-head .fine { color: #8fb0c2; margin: 0; }
+.history-day { display: grid; gap: .5rem; }
+.history-day > .eyebrow { text-transform: none; letter-spacing: .06em; font-size: .8rem; }
+.entry-tools { display: flex; justify-content: flex-end; padding: 0 .8rem .4rem; }
+
 /* Interrupteur (case à cocher stylisée). */
 .switch { display: inline-flex; align-items: center; gap: .45rem; font-size: .85rem; color: #dfeaf1; cursor: pointer; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }

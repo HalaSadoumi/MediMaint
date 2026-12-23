@@ -107,9 +107,14 @@ function sentences(text) {
   return out;
 }
 
+// Numéro de la lecture en cours. stopSpeaking() l'incrémente : une lecture dont le numéro a changé s'arrête
+// au lieu d'enchaîner sa phrase suivante (speechSynthesis.cancel() n'arrête que la phrase en cours).
+let generation = 0;
+
 // Lit le texte ; les rappels animent l'avatar. Renvoie une promesse résolue à la fin (ou à l'interruption).
 export function speak(text, { onStart = () => {}, onWord = () => {}, onEnd = () => {} } = {}) {
   stopSpeaking();
+  const mine = generation;              // numéro de CETTE lecture
   return new Promise((resolve) => {
     const queue = sentences(text);
     if (!canSpeak || !queue.length) { onEnd(); resolve(); return; }
@@ -117,7 +122,8 @@ export function speak(text, { onStart = () => {}, onWord = () => {}, onEnd = () 
     let first = true;
     const next = () => {
       const s = queue.shift();
-      if (!s) { onEnd(); resolve(); return; }
+      // Fin du texte, ou lecture interrompue entre-temps (bouton Arrêter, Échap, nouvelle question).
+      if (!s || mine !== generation) { onEnd(); resolve(); return; }
       const u = new SpeechSynthesisUtterance(s);
       u.lang = "fr-FR";
       if (voice) u.voice = voice;
@@ -132,7 +138,14 @@ export function speak(text, { onStart = () => {}, onWord = () => {}, onEnd = () 
   });
 }
 
-export function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); }
+// Arrête immédiatement toute lecture : la phrase en cours (cancel) et les suivantes (changement de numéro).
+export function stopSpeaking() {
+  generation += 1;
+  if (canSpeak) speechSynthesis.cancel();
+}
+
+// Vrai pendant qu'une phrase est prononcée.
+export function isSpeaking() { return canSpeak && speechSynthesis.speaking; }
 
 // Version « parlée » d'une réponse : sans mise en forme, sans identifiants techniques, avec les sources en clair.
 // docLabel(id) donne le titre lisible d'un document (fourni par app.js).

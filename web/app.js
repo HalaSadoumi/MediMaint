@@ -642,17 +642,42 @@ const NARRATION = {
 // avec leurs sources cliquables et, s'il y a lieu, le bon de travail à approuver à l'écran.
 function pageConversation(page) {
   // Préférences gardées le temps de la session (changer de page ne les perd pas).
-  const v = state.voice ||= { items: [], handsFree: false, speakOn: canSpeak, equipmentId: null, greeted: false };
+  const v = state.voice ||= { items: [], handsFree: false, speakOn: canSpeak, equipmentId: null, greeted: false, tab: "live" };
   const avatar = new Avatar();
   const status = h("p", { class: "voice-status", "aria-live": "polite" });
-  const thread = h("div", { class: "thread voice-thread" });
   const say = (message) => { status.textContent = message; };
   let recorder = null, busy = false, alive = true;
 
-  // Quitter la page coupe le micro et la voix (route() appelle state.cleanup avant d'afficher une autre page).
-  state.cleanup = () => { alive = false; recorder?.stop(); stopSpeaking(); };
+  // ---- Parole de Maïa, avec le bouton « Arrêter » visible tant qu'elle parle.
+  const stopBtn = h("button", { class: "btn voice-stop", type: "button", hidden: true, title: "Arrêter Maïa (Échap)" },
+    icon("stop"), "Arrêter Maïa");
+  const silence = (message = "Maïa s'est arrêtée. Touchez le micro pour continuer.") => {
+    stopSpeaking();
+    stopBtn.hidden = true;
+    avatar.set("idle");
+    say(message);
+  };
+  stopBtn.addEventListener("click", () => silence());
+  // Fait parler Maïa : bouche animée à chaque mot, bouton Arrêter affiché, retour au repos à la fin.
+  // Renvoie true si la lecture est allée jusqu'au bout, false si elle a été interrompue.
+  const talk = async (text) => {
+    if (!v.speakOn || !canSpeak) return true;
+    let finished = true;
+    avatar.set("speaking");
+    stopBtn.hidden = false;
+    await speak(text, { onWord: () => avatar.word(), onEnd: () => { finished = avatar.node.classList.contains("speaking"); } });
+    stopBtn.hidden = true;
+    if (alive && finished) avatar.set("idle");
+    return finished;
+  };
+  // Échap arrête Maïa ; l'écouteur est retiré quand on quitte la page.
+  const onKey = (e) => { if (e.key === "Escape" && !stopBtn.hidden) silence(); };
+  document.addEventListener("keydown", onKey);
 
-  // Choix de l'équipement concerné (même fenêtre que dans l'Assistant).
+  // Quitter la page coupe le micro et la voix (route() appelle state.cleanup avant d'afficher une autre page).
+  state.cleanup = () => { alive = false; recorder?.stop(); stopSpeaking(); document.removeEventListener("keydown", onKey); };
+
+  // ---- Choix de l'équipement concerné (même fenêtre que dans l'Assistant).
   const chip = h("button", { class: "chip equip", type: "button" });
   const paintChip = () => {
     const e = typeOf(v.equipmentId);
@@ -669,15 +694,85 @@ function pageConversation(page) {
     return h("label", { class: "switch" }, input, h("span", { class: "track" }), label);
   };
 
-  // Lit la réponse (si la voix est activée) en animant la bouche de l'avatar, puis relance l'écoute en mains libres.
+  // ---- Colonne de droite : deux onglets, la conversation en cours et l'historique des échanges avec Maïa.
+  const live = h("div", { class: "thread voice-thread" });
+  const history = h("div", { class: "voice-history" });
+  const tabLive = h("button", { class: "tab", type: "button", role: "tab" }, icon("voice"), "En cours");
+  const tabHistory = h("button", { class: "tab", type: "button", role: "tab" }, icon("journal"), "Historique");
+  const showTab = (name) => {
+    v.tab = name;
+    tabLive.classList.toggle("active", name === "live");
+    tabHistory.classList.toggle("active", name === "history");
+    tabLive.setAttribute("aria-selected", String(name === "live"));
+    tabHistory.setAttribute("aria-selected", String(name === "history"));
+    live.hidden = name !== "live";
+    history.hidden = name !== "history";
+    if (name === "history") loadHistory();
+  };
+  tabLive.addEventListener("click", () => showTab("live"));
+  tabHistory.addEventListener("click", () => showTab("history"));
+  // « Nouvelle conversation » vide l'onglet En cours ; les échanges restent dans l'historique.
+  const fresh = h("button", { class: "btn ghost small", type: "button", title: "Vider l'écran : les échanges restent dans l'historique" },
+    "Nouvelle conversation");
+  fresh.addEventListener("click", () => { silence("Nouvelle conversation. Touchez le micro pour commencer."); v.items = []; paintLive(); showTab("live"); });
+
+  // Onglet En cours : les échanges de cette session.
+  const paintLive = () => {
+    put(live, v.items.length ? v.items.flatMap((item) => [questionCard(item), item.result ? answerCard(item.result) : h("div")])
+      : h("div", { class: "voice-empty" }, h("p", { class: "eyebrow", text: "Conversation" }),
+        h("p", { text: "Les réponses s'affichent ici avec leurs sources. Un bon de travail ne s'approuve jamais à la voix : toujours à l'écran." })));
+  };
+
+  // Onglet Historique : échanges passés avec Maïa (enregistrés chiffrés, effacés après 30 jours), regroupés par jour.
+  const loadHistory = async () => {
+    put(history, h("div", { class: "loading", text: "Lecture de l'historique chiffré…" }));
+    try {
+      const rows = await api("/conversations?channel=conversation");
+      tabHistory.lastChild.textContent = `Historique (${rows.length})`;
+      if (!rows.length) {
+        put(history, h("p", { class: "voice-empty", text: "Aucun échange avec Maïa pour l'instant." }));
+        return;
+      }
+      const days = new Map();          // « lundi 21 décembre » -> lignes de ce jour
+      for (const row of rows) {
+        let day = new Date(row.created_at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+        day = day[0].toUpperCase() + day.slice(1);       // « mercredi 23 décembre » -> « Mercredi 23 décembre »
+        if (!days.has(day)) days.set(day, []);
+        days.get(day).push(row);
+      }
+      const wipe = h("button", { class: "btn ghost small danger", type: "button" }, "Effacer l'historique");
+      wipe.addEventListener("click", async () => {
+        if (!window.confirm("Effacer définitivement tous vos échanges avec Maïa ?")) return;
+        try { const r = await api("/conversations?channel=conversation", { method: "DELETE" }); toast(`${r.deleted} échange(s) effacé(s)`, "ok"); loadHistory(); }
+        catch (e) { toast(e.message); }
+      });
+      put(history, h("div", { class: "history-head" }, h("p", { class: "fine", text: "Vos échanges avec Maïa, chiffrés et effacés automatiquement après 30 jours." }), wipe),
+        [...days].map(([day, items]) => h("section", { class: "history-day" }, h("p", { class: "eyebrow", text: day }),
+          items.map((row) => {
+            const s = STATUS[row.result.response.status];
+            const replay = h("button", { class: "btn ghost small", type: "button" }, icon("voice"), "Réécouter");
+            replay.addEventListener("click", (e) => { e.preventDefault(); talk(spokenText(row.result, docLabel)); });
+            const entry = h("details", { class: "entry" }, h("summary", {},
+              h("span", { class: `dot ${s.tone}` }), h("span", { class: "mono", text: row.created_at.slice(11, 16) }),
+              h("b", { text: row.question }), h("span", { class: `tag ${s.tone}`, text: s.stamp })));
+            // Réponse construite à la première ouverture seulement (affichage plus rapide).
+            entry.addEventListener("toggle", () => {
+              if (entry.open && entry.children.length === 1) entry.append(h("div", { class: "entry-tools" }, replay), answerCard(row.result));
+            });
+            return entry;
+          }))));
+    } catch (e) { put(history, h("p", { class: "form-error", text: e.message })); }
+  };
+
+  // Met à jour le nombre d'échanges affiché dans l'onglet Historique.
+  const refreshCount = () => api("/conversations?channel=conversation")
+    .then((rows) => { tabHistory.lastChild.textContent = `Historique (${rows.length})`; }).catch(() => {});
+
+  // ---- Lit la réponse, puis relance l'écoute en mains libres.
   const answerAloud = async (result) => {
-    if (v.speakOn && canSpeak) {
-      avatar.set("speaking");
-      say("Maïa répond… (touchez l'avatar pour l'interrompre)");
-      await speak(spokenText(result, docLabel), { onWord: () => avatar.word() });
-    }
-    if (!alive) return;
-    avatar.set("idle");
+    say("Maïa répond… (bouton « Arrêter Maïa » ou Échap pour l'interrompre)");
+    const finished = await talk(spokenText(result, docLabel));
+    if (!alive || !finished) return;
     say(canRecord ? "Touchez le micro pour poser une autre question." : "Écrivez votre prochaine question.");
     // Pas de relance automatique quand un ticket attend une décision : l'utilisateur doit d'abord lire l'écran.
     if (v.handsFree && canRecord && !result.response.proposed_action && result.response.status !== "refused") listen();
@@ -686,14 +781,16 @@ function pageConversation(page) {
   // Un tour de conversation à partir d'un texte (dicté ou tapé) : même traitement que l'Assistant, en flux.
   const ask = async (question) => {
     busy = true;
+    showTab("live");
     const item = { question, equipmentId: v.equipmentId, photoURL: null, result: null };
     v.items.push(item);
-    thread.querySelector(".voice-empty")?.remove();
-    thread.append(questionCard(item));
+    live.querySelector(".voice-empty")?.remove();
+    live.append(questionCard(item));
     avatar.set("thinking");
     say("Je réfléchis…");
     const form = new FormData();
     form.append("question", question);
+    form.append("channel", "conversation");      // rangé dans l'historique de Maïa, pas dans celui de l'Assistant
     if (v.equipmentId) form.append("equipment_id", v.equipmentId);
     pulse(true);
     try {
@@ -704,22 +801,23 @@ function pageConversation(page) {
       }
       if (!item.result) throw new Error("Réponse incomplète. Réessayez.");
       const card = answerCard(item.result);
-      thread.append(card);
+      live.append(card);
       card.scrollIntoView({ behavior: "smooth", block: "start" });
+      refreshCount();                              // l'échange vient d'être enregistré dans l'historique
       busy = false;
       await answerAloud(item.result);
     } catch (e) {
       busy = false;
       avatar.set("idle");
       say(e.message);
-      if (v.speakOn) speak(e.message);
+      talk(e.message);
     } finally { pulse(false); }
   };
 
   // Écoute : enregistre jusqu'au silence, transcrit, puis pose la question.
   const listen = async () => {
     if (busy || !alive) return;
-    stopSpeaking();
+    silence("Je vous écoute…");
     recorder = new Recorder({ onLevel: (lvl) => avatar.level(lvl) });
     avatar.set("listening");
     mic.classList.add("recording");
@@ -743,23 +841,20 @@ function pageConversation(page) {
 
   // Le gros bouton micro : écouter, ou terminer tout de suite si l'écoute est en cours.
   const mic = h("button", { class: "voice-mic", type: "button", disabled: !canRecord, "aria-label": "Parler à Maïa" }, icon("mic", "big"));
-  mic.addEventListener("click", () => {
+  mic.addEventListener("click", async () => {
     if (recorder?.active) { recorder.stop(); return; }
     if (!v.greeted && v.speakOn) {
       // Première fois : Maïa se présente (le navigateur n'autorise la voix qu'après un geste de l'utilisateur).
       v.greeted = true;
-      avatar.set("speaking");
       say("Maïa se présente…");
-      speak(`Bonjour ${state.user.full_name.split(" ")[0]}, je suis Maïa. Décrivez-moi le problème.`,
-        { onWord: () => avatar.word() }).then(() => alive && listen());
+      const finished = await talk(`Bonjour ${state.user.full_name.split(" ")[0]}, je suis Maïa. Décrivez-moi le problème.`);
+      if (alive && finished) listen();
       return;
     }
     listen();
   });
-  // Toucher l'avatar pendant qu'il parle l'interrompt (utile pour enchaîner sans attendre la fin).
-  avatar.node.addEventListener("click", () => {
-    if (avatar.node.classList.contains("speaking")) { stopSpeaking(); avatar.set("idle"); say("Interrompue. Touchez le micro pour continuer."); }
-  });
+  // Toucher l'avatar pendant qu'il parle l'interrompt aussi.
+  avatar.node.addEventListener("click", () => { if (!stopBtn.hidden) silence(); });
 
   // Saisie au clavier : même conversation, utile dans un lieu bruyant ou sans micro.
   const typed = h("input", { type: "text", maxlength: 2000, placeholder: "…ou écrivez votre question à Maïa", "aria-label": "Question écrite" });
@@ -770,31 +865,32 @@ function pageConversation(page) {
     const q = typed.value.trim();
     if (q.length < 3 || busy) return;
     typed.value = "";
-    stopSpeaking();
+    silence("Je réfléchis…");
     ask(q);
   });
 
   say(canRecord ? "Touchez le micro et parlez : Maïa vous répond à voix haute, avec ses sources."
     : "Ce navigateur ne permet pas d'enregistrer la voix : écrivez votre question, Maïa répondra à voix haute.");
-  if (!v.items.length) {
-    thread.append(h("div", { class: "voice-empty" }, h("p", { class: "eyebrow", text: "Conversation" }),
-      h("p", { text: "Les réponses s'affichent ici avec leurs sources. Un bon de travail ne s'approuve jamais à la voix : toujours à l'écran." })));
-  }
-  for (const item of v.items) thread.append(questionCard(item), item.result ? answerCard(item.result) : h("div"));
+  paintLive();
 
   page.append(h("div", { class: "voice-layout" },
     h("section", { class: "voice-card card" },
       avatar.node,
       h("h2", { class: "voice-name" }, "Maïa", h("small", { text: "assistante vocale de maintenance" })),
-      status, mic,
+      status,
+      h("div", { class: "voice-controls" }, mic, stopBtn),
       h("div", { class: "voice-options" }, chip,
         toggle("Mains libres", "handsFree"),
-        toggle("Voix", "speakOn", (on) => { if (!on) stopSpeaking(); })),
+        toggle("Voix", "speakOn", (on) => { if (!on) silence("Voix coupée : les réponses restent affichées."); })),
       typedForm),
-    thread));
+    h("section", { class: "voice-panel" },
+      h("div", { class: "tabs", role: "tablist" }, tabLive, tabHistory, fresh),
+      live, history)));
+  showTab(v.tab || "live");
+  // Le nombre d'échanges enregistrés s'affiche dans l'onglet dès l'ouverture de la page.
+  if (v.tab !== "history") refreshCount();
 }
 
-// ------------------------------------------------------------------------- parc
 // Page Parc : équipements autorisés ; un clic affiche tickets ouverts et incidents (via le serveur MCP).
 function pagePark(page) {
   const detail = h("aside", { class: "detail card paper" }, h("p", { class: "fine", text: "Choisissez un appareil pour voir ses tickets et les incidents comparables." }));
@@ -881,7 +977,8 @@ async function pageJournal(page) {
       const s = STATUS[row.result.response.status];
       const d = h("details", { class: "entry" }, h("summary", {},
         h("span", { class: `dot ${s.tone}` }), h("span", { class: "mono", text: row.created_at.slice(0, 16).replace("T", " ") }),
-        h("b", { text: row.question }), h("span", { class: `tag ${s.tone}`, text: s.stamp })));
+        h("b", { text: row.question }), row.channel === "conversation" ? h("span", { class: "tag", text: "Maïa" }) : null,
+        h("span", { class: `tag ${s.tone}`, text: s.stamp })));
       // La carte réponse n'est construite qu'à la première ouverture de la ligne (chargement plus rapide).
       d.addEventListener("toggle", () => { if (d.open && d.children.length === 1) d.append(answerCard(row.result)); }, { once: false });
       return d;

@@ -10,9 +10,17 @@ La page **Conversation** permet de parler à l'assistant et d'entendre sa répon
 4. Maïa affiche ce qu'elle a compris, annonce les étapes (« Je cherche dans les manuels… »), puis lit la réponse et ses sources. La réponse complète s'affiche dessous, avec les sources cliquables.
 
 Options :
+- **Arrêter Maïa** : bouton rouge affiché pendant qu'elle parle. La touche Échap, ou un toucher sur l'avatar, font la même chose.
 - **Mains libres** : Maïa se remet à écouter après chaque réponse, sauf si un ticket attend une décision.
 - **Voix** : coupe ou active la lecture à voix haute.
-- Toucher l'avatar pendant qu'il parle l'interrompt.
+
+## Historique de la page Conversation
+
+La page a deux onglets :
+- **En cours** : les échanges de la session. « Nouvelle conversation » vide l'écran, et les échanges restent dans l'historique.
+- **Historique (N)** : tous vos échanges avec Maïa, regroupés par jour. Chaque ligne s'ouvre sur la réponse complète, avec ses sources, et un bouton **Réécouter** fait relire la réponse par Maïa. **Effacer l'historique** supprime définitivement vos échanges avec Maïa.
+
+Cet historique est séparé de celui de l'Assistant. Le **Journal** montre tout, avec l'étiquette « Maïa » sur les échanges vocaux. Comme le reste, il est chiffré, visible par son seul auteur et effacé automatiquement après 30 jours.
 - Le champ texte permet de poser la question au clavier dans un lieu bruyant ; la réponse est quand même lue.
 
 ## Les quatre états de l'avatar

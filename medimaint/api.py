@@ -205,10 +205,17 @@ def prepare_photo(data: bytes) -> bytes:
 
 
 # Conversation chiffrée avant stockage (purgée après 30 jours).
-def _save_conversation(user: Principal, result: dict, question: str) -> None:
+# Canal d'où vient l'échange : page Assistant (texte) ou page Conversation (Maïa, à la voix).
+# Chaque page affiche ainsi son propre historique.
+Channel = Literal["assistant", "conversation"]
+
+
+def _save_conversation(user: Principal, result: dict, question: str, channel: str = "assistant") -> None:
     with session() as db:
-        # Question et résultat sont sérialisés en JSON puis chiffrés avant d'être écrits en base.
-        payload = encrypt(json.dumps({"question": question, "result": result}, ensure_ascii=False).encode()).decode()
+        # Question, résultat et canal sont sérialisés en JSON puis chiffrés avant d'être écrits en base :
+        # le canal est rangé dans la partie chiffrée, aucune colonne n'est ajoutée à la base existante.
+        payload = encrypt(json.dumps({"question": question, "result": result, "channel": channel},
+                                     ensure_ascii=False).encode()).decode()
         db.merge(Conversation(run_id=result["run_id"], username=user.username, payload=payload))
         db.commit()
 
@@ -255,7 +262,8 @@ def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated
 
 @app.post("/ask/stream")
 def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
-               photo: Annotated[UploadFile | None, File()] = None) -> StreamingResponse:
+               photo: Annotated[UploadFile | None, File()] = None,
+               channel: Annotated[Channel, Form()] = "assistant") -> StreamingResponse:
     """Même traitement que /ask, publié étape par étape (Server-Sent Events)."""
     question, run_id, photo_key = _prepare_request(user, question, photo)
 
@@ -266,7 +274,7 @@ def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: An
             for event in graph.ask_events(run_id, user.username, question, equipment_id or None, photo_key):
                 # La conversation est enregistrée dès que le résultat est connu.
                 if event["type"] == "result":
-                    _save_conversation(user, event["result"], question)
+                    _save_conversation(user, event["result"], question, channel)
                 # Format Server-Sent Events : « data: <json> » puis une ligne vide.
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
         except index.IndexUnavailable as exc:
@@ -333,21 +341,42 @@ def decide(run_id: str, body: Decision, user: UserDep) -> dict:
         raise HTTPException(404, str(exc)) from exc
     with session() as db:
         row = db.get(Conversation, run_id)
-    # La conversation sauvegardée est mise à jour avec le résultat de la décision.
-    question = json.loads(decrypt(row.payload.encode()))["question"] if row else ""
-    _save_conversation(user, result, question)
+    # La conversation sauvegardée est mise à jour avec le résultat de la décision, en gardant son canal.
+    saved = json.loads(decrypt(row.payload.encode())) if row else {}
+    _save_conversation(user, result, saved.get("question", ""), saved.get("channel", "assistant"))
     return result
 
 
 # Journal personnel : les 50 dernières conversations de l'utilisateur, déchiffrées à la lecture.
+# ?channel=conversation : seulement les échanges avec Maïa (historique de la page Conversation).
 @app.get("/conversations")
-def conversations(user: UserDep) -> list[dict]:
+def conversations(user: UserDep, channel: Channel | None = None) -> list[dict]:
     with session() as db:
         # Seules les conversations de l'utilisateur connecté sont lues : personne ne voit celles des autres.
         rows = db.scalars(select(Conversation).where(Conversation.username == user.username)
-                          .order_by(Conversation.created_at.desc()).limit(50)).all()
-    return [{"run_id": r.run_id, "created_at": r.created_at.isoformat(), **json.loads(decrypt(r.payload.encode()))}
-            for r in rows]
+                          .order_by(Conversation.created_at.desc()).limit(300)).all()
+    out = []
+    for r in rows:
+        data = json.loads(decrypt(r.payload.encode()))
+        data.setdefault("channel", "assistant")       # échanges enregistrés avant l'ajout du canal
+        # Le canal est dans la partie chiffrée : le filtre se fait donc après déchiffrement.
+        if channel is None or data["channel"] == channel:
+            out.append({"run_id": r.run_id, "created_at": r.created_at.isoformat(), **data})
+    return out[:50]
+
+
+# Effacer son historique avec Maïa (ou tout son journal) : droit de l'utilisateur sur ses propres données.
+@app.delete("/conversations")
+def delete_conversations(user: UserDep, channel: Channel | None = None) -> dict:
+    with session() as db:
+        rows = db.scalars(select(Conversation).where(Conversation.username == user.username)).all()
+        doomed = [r for r in rows if channel is None
+                  or json.loads(decrypt(r.payload.encode())).get("channel", "assistant") == channel]
+        for r in doomed:
+            db.delete(r)
+        db.commit()
+    audit(user.username, "delete_history", channel or "tout", True)
+    return {"deleted": len(doomed)}
 
 
 # ------------------------------------------------------------ équipements et MCP

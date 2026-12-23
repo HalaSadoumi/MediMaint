@@ -17,6 +17,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
+# FastAPI : framework web. Depends injecte des contrôles (connexion, rôle) avant chaque route ;
+# Form et File lisent les formulaires envoyés par l'interface (question, photo, audio).
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -53,6 +55,7 @@ from medimaint.security import (
 )
 from medimaint.storage import get_store
 
+# Journal technique de l'API (jamais de question ni de réponse en clair, seulement des types d'erreur).
 log = logging.getLogger("medimaint.api")
 # L'URL des appels à Telegram contient le jeton du bot : httpx ne doit pas la journaliser.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -68,9 +71,12 @@ _DUMMY_HASH = hash_password("compte-inexistant")
 def purge() -> None:
     """Applique la durée de conservation aux photos, conversations et points de reprise."""
     s = get_settings()
+    # Date limite : tout ce qui est plus ancien que 30 jours est supprimé.
     limit = now() - timedelta(days=s.retention_days)
+    # Photos chiffrées supprimées du stockage (86 400 secondes = 1 jour).
     get_store().purge("photos", s.retention_days * 86400)
     with session() as db:
+        # On note d'abord les identifiants à supprimer, pour effacer ensuite leurs états sauvegardés dans le graphe.
         old = list(db.scalars(select(Conversation.run_id).where(Conversation.created_at < limit)))
         db.execute(delete(Conversation).where(Conversation.created_at < limit))
         db.execute(delete(Run).where(Run.created_at < limit))
@@ -83,6 +89,7 @@ def purge() -> None:
 def warm_up() -> None:
     """Charge les modèles au démarrage : sinon la première question attend plus de 40 s."""
     try:
+        # Un premier calcul factice force le chargement de chaque modèle en mémoire (texte, CLIP, reranker, index).
         encoders.embed_query("préchauffage")
         encoders.embed_visual_query("préchauffage")
         encoders.rerank_scores("préchauffage", ["texte"])
@@ -98,10 +105,12 @@ def warm_up() -> None:
 async def lifespan(_: FastAPI):
     purge()
     if get_settings().warm_up:
+        # daemon=True : ce fil de préchargement ne retarde pas l'arrêt de l'API.
         threading.Thread(target=warm_up, daemon=True).start()
     yield
 
 
+# L'application web elle-même ; chaque fonction décorée par @app.get / @app.post ci-dessous est une route.
 app = FastAPI(title="MediMaint AI", version="1.0.0", lifespan=lifespan)
 
 
@@ -115,9 +124,11 @@ async def _denied(_, exc: AccessDenied):
 # Dépendance FastAPI : lit le jeton « Bearer », vérifie sa signature et relit les droits en base.
 def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
                  ) -> Principal:
+    # Aucun en-tête Authorization : la personne n'est pas connectée.
     if credentials is None:
         raise HTTPException(401, "Authentification requise.")
     try:
+        # Signature et expiration du jeton vérifiées ; le nom d'utilisateur qu'il contient est ensuite relu en base.
         claimed = read_access_token(credentials.credentials)
         return graph.principal_of(claimed.username)         # droits relus en base
     except PermissionError as exc:
@@ -147,18 +158,22 @@ class Login(BaseModel):
 def login(body: Login) -> dict:
     # Oublie les échecs de plus de 5 minutes, puis bloque après 5 échecs récents.
     attempts = _failures[body.username]
+    # Oublie les échecs vieux de plus de 300 s (5 minutes).
     while attempts and time.time() - attempts[0] > 300:
         attempts.popleft()
+    # 5 échecs récents : le compte est bloqué temporairement (protection contre la force brute).
     if len(attempts) >= 5:
         raise HTTPException(429, "Trop de tentatives. Réessayez dans quelques minutes.")
     with session() as db:
         user = db.get(User, body.username)
     # Le mot de passe est vérifié même si le compte n'existe pas (voir _DUMMY_HASH).
     valid = verify_password(body.password, user.password_hash if user else _DUMMY_HASH) and user is not None
+    # Toute tentative de connexion, réussie ou non, est journalisée.
     audit(body.username, "login", "api", valid)
     if not valid:
         attempts.append(time.time())
         raise HTTPException(401, "Identifiant ou mot de passe incorrect.")
+    # Connexion réussie : le compteur d'échecs repart de zéro.
     attempts.clear()
     p = Principal(user.username, user.role, tuple(user.groups))
     return {"access_token": issue_access_token(p), "token_type": "bearer", "username": p.username,
@@ -169,17 +184,21 @@ def login(body: Login) -> dict:
 def prepare_photo(data: bytes) -> bytes:
     """Valide, réoriente, réduit et réencode : les métadonnées EXIF (dont GPS) sont supprimées."""
     s = get_settings()
+    # Photo de plus de 8 Mo refusée avant même d'être décodée.
     if len(data) > s.max_image_bytes:
         raise HTTPException(413, "Photo trop volumineuse (8 Mo maximum).")
     try:
+        # Ouverture de l'image en mémoire ; seuls JPEG, PNG et WebP sont acceptés.
         image = Image.open(io.BytesIO(data))
         if image.format not in {"JPEG", "PNG", "WEBP"}:
             raise ValueError("format")
+        # Applique la rotation indiquée par l'appareil photo, puis passe en RGB (les métadonnées ne sont pas recopiées).
         image = ImageOps.exif_transpose(image).convert("RGB")
     except Exception as exc:
         raise HTTPException(422, "Photo illisible. Formats acceptés : JPEG, PNG, WebP.") from exc
     # Réduction à 1024 px puis réencodage JPEG : moins de tokens envoyés au modèle, aucune métadonnée conservée.
     image.thumbnail((s.max_image_side, s.max_image_side))
+    # Réencodage en JPEG qualité 88 : fichier léger, sans aucune métadonnée (EXIF, GPS).
     out = io.BytesIO()
     image.save(out, "JPEG", quality=88)
     return out.getvalue()
@@ -188,6 +207,7 @@ def prepare_photo(data: bytes) -> bytes:
 # Conversation chiffrée avant stockage (purgée après 30 jours).
 def _save_conversation(user: Principal, result: dict, question: str) -> None:
     with session() as db:
+        # Question et résultat sont sérialisés en JSON puis chiffrés avant d'être écrits en base.
         payload = encrypt(json.dumps({"question": question, "result": result}, ensure_ascii=False).encode()).decode()
         db.merge(Conversation(run_id=result["run_id"], username=user.username, payload=payload))
         db.commit()
@@ -196,16 +216,20 @@ def _save_conversation(user: Principal, result: dict, question: str) -> None:
 # Contrôles communs à /ask et /ask/stream : longueur de la question, quota quotidien, photo.
 def _prepare_request(user: Principal, question: str, photo: UploadFile | None) -> tuple[str, str, str | None]:
     s, question = get_settings(), question.strip()
+    # Question de 3 à 2 000 caractères : ni vide, ni démesurée.
     if not 3 <= len(question) <= s.max_question_chars:
         raise HTTPException(422, f"La question doit contenir de 3 à {s.max_question_chars} caractères.")
     with session() as db:
         # Nombre de demandes de cet utilisateur sur les dernières 24 h.
         used = db.scalar(select(func.count()).select_from(Run).where(
             Run.username == user.username, Run.created_at > now() - timedelta(days=1)))
+    # Quota atteint : HTTP 429 (« trop de requêtes »).
     if used >= s.daily_requests_per_user:
         raise HTTPException(429, "Quota quotidien atteint pour cet utilisateur.")
+    # Identifiant unique de cet échange : il relie la conversation, la sauvegarde du graphe, la trace et le ticket.
     run_id, photo_key = uuid.uuid4().hex, None
     if photo is not None:
+        # On lit au plus 8 Mo + 1 octet : de quoi détecter une photo trop grosse sans tout charger en mémoire.
         data = prepare_photo(photo.file.read(s.max_image_bytes + 1))
         # La photo est chiffrée avant d'être écrite sur disque ou dans MinIO.
         photo_key = get_store().put(f"photos/{run_id}.bin", encrypt(data))
@@ -238,9 +262,12 @@ def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: An
     # Générateur SSE : chaque événement est une ligne « data: {json} » suivie d'une ligne vide.
     def events():
         try:
+            # Chaque événement du graphe (étape terminée, puis résultat) est envoyé immédiatement au navigateur.
             for event in graph.ask_events(run_id, user.username, question, equipment_id or None, photo_key):
+                # La conversation est enregistrée dès que le résultat est connu.
                 if event["type"] == "result":
                     _save_conversation(user, event["result"], question)
+                # Format Server-Sent Events : « data: <json> » puis une ligne vide.
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
         except index.IndexUnavailable as exc:
             yield f"data: {json.dumps({'type': 'error', 'detail': str(exc)}, ensure_ascii=False)}\n\n"
@@ -249,10 +276,43 @@ def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: An
             detail = "Le traitement a échoué. Réessayez ou prévenez le responsable."
             yield f"data: {json.dumps({'type': 'error', 'detail': detail}, ensure_ascii=False)}\n\n"
 
+    # Réponse envoyée au fil de l'eau ; « no-cache » empêche un intermédiaire de la retenir.
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 # Décision humaine sur un ticket proposé : approuver (avec l'empreinte du contenu vu), rejeter ou modifier.
+# --------------------------------------------------------------------- voix
+@app.post("/voice/transcribe")
+def voice_transcribe(user: UserDep, audio: Annotated[UploadFile, File()]) -> dict:
+    """Transforme un enregistrement de la voix en texte ; la question part ensuite par /ask/stream comme du texte."""
+    from medimaint import voice
+    s = get_settings()
+    # 1. Format accepté ? (le navigateur indique le type de l'enregistrement, ex. audio/webm;codecs=opus)
+    extension = voice.extension_for(audio.content_type)
+    if extension is None:
+        raise HTTPException(415, "Format audio non pris en charge.")
+    # 2. Taille bornée : on lit au plus max_audio_bytes + 1 octet pour détecter un fichier trop gros sans tout charger.
+    data = audio.file.read(s.max_audio_bytes + 1)
+    if len(data) > s.max_audio_bytes:
+        raise HTTPException(413, "Enregistrement trop long.")
+    if len(data) < 1000:            # moins d'un kilo-octet : clic involontaire, rien à transcrire
+        raise HTTPException(422, "Enregistrement vide : maintenez le micro et parlez.")
+    # 3. Quota quotidien propre à la voix, compté dans le journal d'audit.
+    with session() as db:
+        used = db.scalar(select(func.count()).select_from(AuditEvent).where(
+            AuditEvent.username == user.username, AuditEvent.action == "voice",
+            AuditEvent.at > now() - timedelta(days=1)))
+    if used >= s.daily_voice_per_user:
+        raise HTTPException(429, "Quota quotidien de reconnaissance vocale atteint.")
+    # 4. Transcription en mémoire (l'audio n'est jamais enregistré) puis trace d'audit, sans le contenu.
+    try:
+        text = voice.transcribe(data, extension)
+    except voice.VoiceUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    audit(user.username, "voice", f"{len(data)} octets", True)
+    return {"text": text[:s.max_question_chars]}
+
+
 class Decision(BaseModel):
     action: Literal["approve", "reject", "edit"]
     content_sha256: str | None = None
@@ -263,9 +323,11 @@ class Decision(BaseModel):
 # Reprend le graphe en pause ; seul l'auteur de la demande peut décider (sinon 404, sans rien révéler).
 @app.post("/runs/{run_id}/decision")
 def decide(run_id: str, body: Decision, user: UserDep) -> dict:
+    # Une modification doit garder un titre et une description non vides.
     if body.action == "edit" and not (body.title.strip() and body.description.strip()):
         raise HTTPException(422, "Titre et description obligatoires.")
     try:
+        # Reprend le graphe en pause avec la décision ; il vérifie lui-même que l'utilisateur est l'auteur de la demande.
         result = graph.decide(run_id, user.username, body.model_dump())
     except PermissionError as exc:
         raise HTTPException(404, str(exc)) from exc
@@ -281,6 +343,7 @@ def decide(run_id: str, body: Decision, user: UserDep) -> dict:
 @app.get("/conversations")
 def conversations(user: UserDep) -> list[dict]:
     with session() as db:
+        # Seules les conversations de l'utilisateur connecté sont lues : personne ne voit celles des autres.
         rows = db.scalars(select(Conversation).where(Conversation.username == user.username)
                           .order_by(Conversation.created_at.desc()).limit(50)).all()
     return [{"run_id": r.run_id, "created_at": r.created_at.isoformat(), **json.loads(decrypt(r.payload.encode()))}
@@ -324,6 +387,7 @@ def equipment_tickets(equipment_id: str, user: UserDep) -> list[dict]:
 def _document(document_id: str, user: Principal) -> Document:
     with session() as db:
         doc = db.get(Document, document_id)
+    # Accès accordé seulement si le document existe ET partage un groupe avec l'utilisateur.
     allowed = doc is not None and user.can_access(doc.groups)
     audit(user.username, "open_document", document_id, allowed)
     if not allowed:
@@ -352,6 +416,7 @@ def document_file(document_id: str, user: UserDep) -> Response:
 def document_page(document_id: str, page: int, user: UserDep) -> Response:
     import pymupdf
     doc = _document(document_id, user)
+    # Le PDF est ouvert en mémoire et la page demandée est rendue en image JPEG à 100 points par pouce.
     with pymupdf.open(stream=get_store().get(doc.file_key), filetype="pdf") as pdf:
         if not 1 <= page <= len(pdf):
             raise HTTPException(404, "Page inexistante.")
@@ -427,9 +492,11 @@ def integrations(user: UserDep) -> dict:
 @app.get("/stats")
 def stats(_: Annotated[Principal, Depends(manager)]) -> dict:
     with session() as db:
+        # Les 500 dernières exécutions et les 50 derniers refus d'accès servent à calculer les indicateurs.
         runs = db.scalars(select(Run).order_by(Run.created_at.desc()).limit(500)).all()
         refused = db.scalars(select(AuditEvent).where(AuditEvent.allowed == 0)
                              .order_by(AuditEvent.at.desc()).limit(50)).all()
+    # Durées triées : la médiane est la valeur du milieu, le p95 celle sous laquelle se trouvent 95 % des demandes.
     latencies = sorted(r.latency_s for r in runs)
     by_status: dict[str, int] = defaultdict(int)
     for r in runs:
@@ -456,10 +523,15 @@ CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script
 # En-têtes de sécurité ajoutés à toutes les réponses.
 @app.middleware("http")
 async def security_headers(request, call_next):
+    # La route traite d'abord la requête ; les en-têtes de sécurité sont ajoutés ensuite à sa réponse.
     response = await call_next(request)
     response.headers.setdefault("Content-Security-Policy", CSP)
+    # nosniff : le navigateur ne devine pas le type d'un fichier (empêche d'exécuter une image comme un script).
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    # no-referrer : l'adresse de MediMaint n'est pas transmise quand on ouvre un lien externe (ex. Telegram).
     response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # Micro et caméra autorisés pour MediMaint seulement (mode conversation, photo) ; refusés aux pages tierces.
+    response.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(self), geolocation=()")
     return response
 
 
@@ -469,4 +541,5 @@ def home() -> RedirectResponse:
     return RedirectResponse("/app/")
 
 
+# Les fichiers du dossier web/ sont servis sous /app/ (index.html par défaut).
 app.mount("/app", StaticFiles(directory=WEB, html=True), name="web")

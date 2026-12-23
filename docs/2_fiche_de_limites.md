@@ -25,6 +25,7 @@
 - **Abstentions prudentes** : il arrive que l'assistant s'abstienne alors que l'information existe dans le corpus (préférable à une réponse inventée, mais à signaler).
 - **Traçage LangSmith** : facultatif. Activé, il envoie questions, extraits, réponses et photos à LangSmith ; `LANGSMITH_HIDE_CONTENT=true` limite l'envoi à la structure et aux durées.
 - **Telegram** : les messages transitent par les serveurs de Telegram (pas de chiffrement de bout en bout pour les bots) ; la modification d'un ticket n'est possible que dans l'interface web.
+- **Voix** : l'audio est transcrit par Groq (Whisper) sans être conservé ; la réponse est lue par les voix du navigateur. Un ticket ne s'approuve jamais à la voix. Dans un lieu bruyant, préférer le clavier.
 - **Évaluation** : questions annotées par une seule source, à faire relire par un technicien biomédical. La stratégie de recherche a été mise au point sur ces mêmes questions, donc les scores de recherche sont optimistes.
 
 ## Conditions d'utilisation

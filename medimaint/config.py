@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     vision_model: str = "qwen/qwen3.8-27b"          # modèle multimodal : photos, figures et rédaction des réponses
     text_model: str = "openai/gpt-oss-120b"         # modèle texte : vérification des preuves et brouillon de ticket
     openai_model: str = "gpt-4o-mini"
+    stt_model: str = "whisper-large-v3-turbo"       # reconnaissance vocale (Whisper chez Groq)
 
     # Secrets applicatifs
     # Générés automatiquement par scripts/setup.py dans .env ; jamais versionnés.
@@ -88,6 +89,8 @@ class Settings(BaseSettings):
     max_image_bytes: int = 8 * 1024 * 1024
     max_image_side: int = 1024              # les photos sont réduites à 1024 px avant envoi au modèle
     max_question_chars: int = 2000
+    max_audio_bytes: int = 10 * 1024 * 1024     # 10 Mo : plusieurs minutes de parole en Opus, bien plus qu'une question
+    daily_voice_per_user: int = 200             # transcriptions par jour et par compte (protège le quota Groq)
     max_context_chars: int = 5000           # taille maximale des extraits envoyés au vérificateur
     max_output_tokens: int = 2000     # en dessous, Qwen abrège ses réponses en plein mot
     daily_requests_per_user: int = 60       # protège le quota du fournisseur contre un usage abusif

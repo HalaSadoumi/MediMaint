@@ -146,6 +146,19 @@ class Telegram:
         # Question en texte, ou photo avec légende facultative.
         photos = message.get("photo") or []
         text = (message.get("text") or message.get("caption") or "").strip()
+        if message.get("voice"):
+            # Message vocal (ogg/Opus) : transcrit par la même route que l'interface web, puis traité comme du texte.
+            audio = self._photo(message["voice"]["file_id"])           # même téléchargement que pour une photo
+            heard = self.api.post("/voice/transcribe", files={"audio": ("voix.ogg", audio, "audio/ogg")},
+                                  headers=self._headers(sender))
+            if heard.is_error:
+                self.deliver(chat, heard)
+                return
+            text = heard.json()["text"].strip()
+            if not text:
+                self.text(chat, "Je n'ai pas compris le message vocal. Pouvez-vous répéter ou écrire la question ?")
+                return
+            self.text(chat, f"Compris : « {text} »")       # l'utilisateur voit ce qui a été entendu avant la réponse
         if not text and not photos:
             self.text(chat, HELP)
             return

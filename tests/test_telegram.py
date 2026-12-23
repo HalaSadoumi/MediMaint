@@ -1,48 +1,6 @@
 """Telegram avec un faux serveur Telegram : liste blanche, réponse, photo, approbation par bouton."""
-import json
-
-import httpx
-import pytest
-
-from corpus.download import PHOTO_DIR
-
+# Mêmes valeurs que dans conftest.py (compte autorisé relié à amina, conversation de test).
 USER_ID, CHAT_ID = 111222333, 444555666
-
-
-# Client Telegram branché sur l'API de test ; les appels à Telegram sont interceptés par un faux transport.
-@pytest.fixture
-def telegram(api, monkeypatch):
-    from medimaint import telegram as module
-    from medimaint.config import get_settings
-    monkeypatch.setenv("TELEGRAM_USERS", f"{USER_ID}:amina")
-    get_settings.cache_clear()
-    sent, updates = [], []
-
-    # Faux serveur de la Bot API : distribue les updates préparés, enregistre les envois, sert une vraie photo.
-    def bot(request: httpx.Request) -> httpx.Response:
-        method = request.url.path.rsplit("/", 1)[-1]
-        payload = json.loads(request.content or b"{}")
-        if method == "getUpdates":
-            batch = [u for u in updates if u["update_id"] >= payload["offset"]]
-            return httpx.Response(200, json={"ok": True, "result": batch})
-        if method == "getFile":
-            return httpx.Response(200, json={"ok": True, "result": {"file_path": "photos/p.jpg"}})
-        sent.append((method, payload))
-        return httpx.Response(200, json={"ok": True, "result": {"username": "medimaint_test_bot"}})
-
-    def files(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=next(PHOTO_DIR.glob("*.jpg")).read_bytes())
-
-    client = module.Telegram(httpx.Client(base_url="https://tg.invalid/botX/", transport=httpx.MockTransport(bot)),
-                             httpx.Client(base_url="https://tg.invalid/file/botX/", transport=httpx.MockTransport(files)),
-                             api)
-
-    # Ajoute un update (message ou clic) puis fait un tour de long polling.
-    def push(update: dict) -> None:
-        updates.append({"update_id": len(updates) + 1, **update})
-        client.poll_once(wait=0)
-
-    return push, sent, client
 
 
 def message(text=None, sender=USER_ID, **extra):

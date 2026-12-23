@@ -1,5 +1,6 @@
 // MediMaint AI : interface web. Aucun texte reçu n'est inséré comme HTML (textContent uniquement).
 import { icon, TYPE_NAMES } from "./icons.js";
+import { Avatar, canRecord, canSpeak, Recorder, speak, spokenText, stopSpeaking } from "./voice.js";
 
 const root = document.getElementById("root");
 // État global de l'application. Le jeton est gardé dans sessionStorage : il disparaît à la fermeture de l'onglet.
@@ -29,6 +30,8 @@ const EXAMPLES = [
 // Crée un élément HTML. Le texte passe toujours par textContent ou createTextNode, jamais par innerHTML :
 // un contenu reçu (réponse du modèle, document) ne peut donc pas exécuter de script.
 function h(tag, props = {}, ...children) {
+  // Parcourt les propriétés : « class » et « text » sont traitées à part, « onXxx » devient un écouteur d'événement,
+  // le reste devient un attribut HTML. Les valeurs nulles ou fausses sont ignorées (attribut absent).
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props || {})) {
     if (value === undefined || value === null || value === false) continue;
@@ -37,6 +40,7 @@ function h(tag, props = {}, ...children) {
     else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
     else node.setAttribute(key, value === true ? "" : value);
   }
+  // Les enfants peuvent être des éléments ou du texte ; le texte passe par createTextNode (jamais interprété comme HTML).
   for (const child of children.flat()) {
     if (child === null || child === undefined || child === false) continue;
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
@@ -54,10 +58,12 @@ function richText(text) {
   // Mise en forme minimale et sûre : paragraphes, listes, **gras**.
   const box = h("div", { class: "rich" });
   let list = null;
+  // Découpe une ligne autour des passages **en gras** et les transforme en <strong>.
   const inline = (line) => line.split(/(\*\*[^*]+\*\*)/).map((part) =>
     part.startsWith("**") && part.endsWith("**") ? h("strong", { text: part.slice(2, -2) }) : part);
   for (const raw of String(text || "").split("\n")) {
     const line = raw.trim();
+    // Ligne « 1. ... » -> liste numérotée ; « - ... » -> liste à puces ; sinon paragraphe.
     const numbered = line.match(/^(\d+)[.)]\s+(.*)/);
     const bullet = line.match(/^[-•]\s+(.*)/);
     if (numbered || bullet) {
@@ -76,6 +82,7 @@ function richText(text) {
 function toast(message, tone = "bad") {
   const node = h("div", { class: `toast ${tone}`, role: "status" }, icon(tone === "ok" ? "shield" : "warning"), message);
   document.body.append(node);
+  // Le message disparaît en fondu après 4,2 s, puis il est retiré de la page.
   setTimeout(() => node.classList.add("gone"), 4200);
   setTimeout(() => node.remove(), 4800);
 }
@@ -86,6 +93,7 @@ function pulse(busy) { document.body.classList.toggle("busy", busy); }
 // ------------------------------------------------------------------------------ API
 // Appel à l'API avec le jeton de session ; transforme les erreurs HTTP en messages lisibles.
 async function api(path, { method = "GET", body, form, raw } = {}) {
+  // Le jeton de session accompagne chaque appel ; JSON pour les corps d'objets, FormData pour les fichiers.
   const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
   if (body) headers["Content-Type"] = "application/json";
   let response;
@@ -98,6 +106,7 @@ async function api(path, { method = "GET", body, form, raw } = {}) {
   if (response.status === 401 && state.token) { logout(); throw new Error("Session expirée : reconnectez-vous."); }
   if (!response.ok) {
     let detail = `Erreur ${response.status}`;
+    // Message d'erreur du serveur (champ « detail » de FastAPI) affiché tel quel à l'utilisateur.
     try { const data = await response.json(); if (typeof data.detail === "string") detail = data.detail; } catch { }
     throw new Error(detail);
   }
@@ -113,6 +122,7 @@ async function imageURL(path) {
 // Lit le flux Server-Sent Events de /ask/stream et produit un objet par événement « data: {...} ».
 async function* streamAsk(form) {
   const response = await api("/ask/stream", { method: "POST", form, raw: true });
+  // Lecture du flux morceau par morceau ; buffer garde la fin d'un événement coupé entre deux morceaux.
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -134,7 +144,8 @@ async function* streamAsk(form) {
 // Déconnexion : efface le jeton et la conversation affichée.
 function logout() {
   sessionStorage.removeItem("mm-token");
-  Object.assign(state, { token: null, user: null, chat: [] });
+  state.cleanup?.();                    // coupe micro et voix si la page Conversation était ouverte
+  Object.assign(state, { token: null, user: null, chat: [], voice: null, cleanup: null });
   renderLogin();
 }
 
@@ -159,11 +170,13 @@ function blueprintDrawing() {
 // Écran de connexion, avec les comptes de démonstration en un clic.
 function renderLogin() {
   pulse(false);
+  // Comptes de démonstration proposés en un clic (le mot de passe reste à saisir).
   const accounts = [["amina", "Technicienne · respiratoire"], ["karim", "Technicien · néonatalogie"],
     ["leila", "Responsable · tout le parc"]];
   const user = h("input", { id: "user", autocomplete: "username", required: true, maxlength: 64 });
   const pass = h("input", { id: "pass", type: "password", autocomplete: "current-password", required: true });
   const error = h("p", { class: "form-error", role: "alert" });
+  // Connexion : le jeton reçu est gardé dans sessionStorage, puis l'application se charge.
   const submit = async (event) => {
     event.preventDefault();
     error.textContent = "";
@@ -201,6 +214,7 @@ function renderLogin() {
 // Après la connexion : charge le profil, le parc et la liste des documents autorisés, puis affiche la page demandée.
 async function boot() {
   try {
+    // Profil, puis parc et documents en parallèle (Promise.all) : seuls les éléments autorisés sont renvoyés.
     state.user = await api("/me");
     const [equipment, documents] = await Promise.all([api("/equipment"), api("/documents")]);
     state.equipment = equipment;
@@ -212,19 +226,22 @@ async function boot() {
     if (state.token) toast(e.message);
     return renderLogin();
   }
+  // Page par défaut : l'Assistant.
   if (!location.hash) location.hash = "#/assistant";
   route();
 }
 
 // Pages de l'application : clé de l'adresse (#/clé), titre, icône et fonction d'affichage.
 const PAGES = {
-  assistant: ["Assistant", "chat", pageAssistant], parc: ["Parc", "fleet", pagePark],
+  assistant: ["Assistant", "chat", pageAssistant], conversation: ["Conversation", "voice", pageConversation],
+  parc: ["Parc", "fleet", pagePark],
   bibliotheque: ["Bibliothèque", "library", pageLibrary], journal: ["Journal", "journal", pageJournal],
   supervision: ["Supervision", "shield", pageSupervision],
 };
 
 // Squelette commun : barre latérale de navigation, en-tête avec tracé ECG, puis le contenu de la page.
 function shell(active, content) {
+  // Le lien Supervision n'apparaît que pour les responsables (le serveur le refuse de toute façon aux autres).
   const pages = Object.entries(PAGES).filter(([key]) => key !== "supervision" || state.user.role === "responsable");
   return h("div", { class: "shell" },
     h("nav", { class: "rail", "aria-label": "Navigation" },
@@ -255,9 +272,13 @@ function ecg() {
 // Navigation par l'adresse (#/assistant, #/parc...) ; la Supervision est réservée aux responsables.
 function route() {
   if (!state.user) return;
+  // Lit la page demandée dans l'adresse (#/parc -> « parc ») ; une page inconnue ou interdite renvoie à l'Assistant.
   const key = (location.hash.match(/^#\/(\w+)/) || [])[1];
   const page = PAGES[key] && (key !== "supervision" || state.user.role === "responsable") ? key : "assistant";
   const content = h("div", { class: `page page-${page}` });
+  // Quitte proprement la page précédente (ex. coupe le micro et la voix de la page Conversation).
+  state.cleanup?.();
+  state.cleanup = null;
   put(root, shell(page, content));
   PAGES[page][2](content);
 }
@@ -269,6 +290,7 @@ function typeOf(id) { return state.equipment.find((e) => e.id === id); }
 
 // Fenêtre de choix de l'équipement, regroupé par famille.
 function equipmentPicker(current, onPick) {
+  // <dialog> natif : showModal() l'affiche au premier plan, Échap le ferme.
   const dialog = h("dialog", { class: "picker" });
   const close = () => { dialog.close(); dialog.remove(); };
   const card = (e) => h("button", { class: `asset ${e.id === current ? "chosen" : ""}`, onclick: () => { onPick(e.id); close(); } },
@@ -290,6 +312,7 @@ function equipmentPicker(current, onPick) {
 // ------------------------------------------------------------------------ assistant
 // Page Assistant : fil de questions-réponses et zone de saisie (texte, photo, équipement).
 function pageAssistant(page) {
+  // Équipement choisi et photo jointe pour la prochaine question.
   let equipmentId = null, photo = null;
   const thread = h("div", { class: "thread" });
   const chip = h("button", { class: "chip equip", type: "button" });
@@ -307,37 +330,66 @@ function pageAssistant(page) {
   // Photo jointe par le bouton appareil photo, un coller (Ctrl+V) ou un glisser-déposer.
   const setPhoto = (blob) => {
     if (!blob) return;
+    // Même limite que le serveur : on prévient tout de suite au lieu d'envoyer un fichier qui sera refusé.
     if (blob.size > 8 * 1024 * 1024) return toast("Photo trop volumineuse (8 Mo maximum).");
     photo = blob;
+    // URL locale (blob:) pour afficher l'aperçu sans envoyer la photo.
     const url = URL.createObjectURL(blob);
     put(preview, h("img", { src: url, alt: "Photo jointe" }),
       h("button", { class: "icon-btn", "aria-label": "Retirer la photo", onclick: () => { photo = null; preview.hidden = true; } }, icon("close")));
     preview.hidden = false;
   };
   file.addEventListener("change", () => setPhoto(file.files[0]));
+  // La zone de texte grandit avec son contenu, jusqu'à 180 px.
   text.addEventListener("input", () => { text.style.height = "auto"; text.style.height = `${Math.min(text.scrollHeight, 180)}px`; });
+  // Coller une capture d'écran (Ctrl+V) la joint comme photo.
   text.addEventListener("paste", (e) => { const item = [...e.clipboardData.items].find((i) => i.type.startsWith("image/")); if (item) setPhoto(item.getAsFile()); });
   const send = h("button", { class: "btn primary send", type: "submit", "aria-label": "Envoyer" }, icon("send"), h("span", { text: "Envoyer" }));
+  // Entrée envoie ; Maj+Entrée va à la ligne.
   text.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); composer.requestSubmit(); } });
+
+  // Dictée : un clic sur le micro enregistre la question, la fait transcrire, puis la place dans la zone de texte.
+  // L'utilisateur peut relire et corriger avant d'envoyer (contrairement au mode Conversation, entièrement vocal).
+  const mic = canRecord ? h("button", { class: "icon-btn mic", type: "button", title: "Dicter la question", "aria-label": "Dicter la question" }, icon("mic")) : null;
+  if (mic) {
+    let recorder = null;
+    mic.addEventListener("click", async () => {
+      if (recorder?.active) { recorder.stop(); return; }          // second clic : terminer tout de suite
+      recorder = new Recorder({ onLevel: (v) => mic.style.setProperty("--level", v.toFixed(2)) });
+      mic.classList.add("recording");
+      try {
+        const blob = await recorder.record();
+        if (!blob) { toast("Je n'ai rien entendu. Réessayez en parlant près du micro."); return; }
+        mic.classList.add("working");
+        const spoken = await transcribe(blob);
+        if (spoken) { text.value = (text.value ? text.value + " " : "") + spoken; text.dispatchEvent(new Event("input")); text.focus(); }
+      } catch (e) {
+        toast(e.name === "NotAllowedError" ? "Accès au micro refusé : autorisez-le dans le navigateur." : e.message);
+      } finally { mic.classList.remove("recording", "working"); }
+    });
+  }
 
   const composer = h("form", { class: "composer card paper" },
     h("div", { class: "composer-top" }, chip, h("span", { class: "hint", text: "Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne" })),
     preview,
     h("div", { class: "composer-row" },
       h("button", { class: "icon-btn camera", type: "button", title: "Joindre une photo", "aria-label": "Joindre une photo", onclick: () => file.click() }, icon("camera")),
-      text, file, send));
+      mic, text, file, send));
   // Envoi : la question part en flux SSE ; chaque étape terminée allume le suivi, puis la réponse remplace le suivi.
   composer.addEventListener("submit", async (event) => {
     event.preventDefault();
+    // Photo seule sans texte : question par défaut.
     const question = text.value.trim() || (photo ? "Identifie cet équipement et indique les vérifications documentées utiles." : "");
     if (!question) return text.focus();
     send.disabled = true;
+    // L'échange est gardé dans state.chat : revenir sur la page Assistant réaffiche la conversation.
     const item = { question, equipmentId, photoURL: photo ? URL.createObjectURL(photo) : null, result: null };
     state.chat.push(item);
     const form = new FormData();
     form.append("question", question);
     if (equipmentId) form.append("equipment_id", equipmentId);
     if (photo) form.append("photo", photo, "photo.jpg");
+    // La zone de saisie est vidée tout de suite ; la question reste visible dans le fil.
     text.value = ""; text.style.height = "auto"; photo = null; preview.hidden = true;
     const progress = progressTrack(Boolean(item.photoURL));
     thread.querySelector(".welcome")?.remove();
@@ -351,6 +403,7 @@ function pageAssistant(page) {
         if (event.type === "result") item.result = event.result;
       }
       if (!item.result) throw new Error("Réponse incomplète. Réessayez.");
+      // Le suivi de progression est remplacé par la carte réponse.
       progress.node.replaceWith(answerCard(item.result));
     } catch (e) {
       progress.fail(e.message);
@@ -403,6 +456,7 @@ function progressTrack(hasPhoto) {
   }));
   const seconds = h("span", { class: "mono", text: "0 s" });
   const start = Date.now();
+  // Chronomètre affiché pendant le traitement, arrêté à l'étape « Réponse » ou en cas d'échec.
   const timer = setInterval(() => { seconds.textContent = `${Math.round((Date.now() - start) / 1000)} s`; }, 500);
   const node = h("article", { class: "progress card" },
     h("div", { class: "progress-head" }, h("b", { text: hasPhoto ? "Lecture de la photo et des manuels" : "Recherche dans les manuels" }), seconds),
@@ -414,6 +468,7 @@ function progressTrack(hasPhoto) {
       const li = items.get(key);
       if (!li) return;
       li.classList.remove("live"); li.classList.add("done");
+      // L'étape suivante s'allume « en cours » (sauf si elle est déjà terminée : certaines étapes sont sautées).
       const next = STEPS.findIndex(([k]) => k === key) + 1;
       if (STEPS[next] && !items.get(STEPS[next][0]).classList.contains("done")) items.get(STEPS[next][0]).classList.add("live");
       if (key === "respond") clearInterval(timer);
@@ -442,6 +497,7 @@ function section(title, tone, items) {
 // Carte réponse : tampon, texte, facettes, citations cliquables, incidents FDA, bon de travail, métriques.
 function answerCard(result) {
   const r = result.response;
+  // Tampon et couleur selon le statut (Sourcé, À préciser, Abstention, Refusé).
   const s = STATUS[r.status];
   const card = h("article", { class: `a-card card paper tone-${s.tone}` });
   const body = [
@@ -456,12 +512,14 @@ function answerCard(result) {
   ];
   if (r.citations.length) {
     body.push(h("div", { class: "citations" }, h("p", { class: "eyebrow", text: "Sources consultables" }),
+      // Chaque citation est un bouton qui ouvre le tiroir de la source exacte (figure, extrait, page du PDF).
       r.citations.map((c) => h("button", { class: `cite ${c.element_id.startsWith("figure") ? "fig" : ""}`, onclick: () => openSource(c) },
         icon(c.element_id.startsWith("figure") ? "camera" : "doc"),
         h("span", {}, h("b", { text: docLabel(c.document_id) }), h("small", { text: `page ${c.page} · ${c.element_id.replace(/_/g, " ")}` }))))));
   }
   if (result.history && result.history.length) body.push(incidents(result.history));
   if (r.proposed_action || result.ticket) body.push(workOrder(result, card));
+  // Pied de carte : durée, appels au modèle et au serveur MCP, avertissement.
   const m = result.metrics || {};
   body.push(h("footer", { class: "a-foot" },
     h("span", { text: `${m.seconds ?? "–"} s` }), h("span", { text: `${m.llm_calls ?? 0} appel(s) au modèle` }),
@@ -484,6 +542,7 @@ function incidents(history) {
 // Bon de travail. Si le texte est modifié, « Approuver » est bloqué jusqu'à l'enregistrement de la nouvelle
 // version : on n'approuve jamais un autre texte que celui affiché.
 function workOrder(result, card) {
+  // Ticket déjà créé : on affiche le bon scellé avec le tampon « Approuvé ».
   const done = result.ticket && ["created", "already_created"].includes(result.ticket.status);
   const p = result.response.proposed_action;
   if (done) {
@@ -491,6 +550,7 @@ function workOrder(result, card) {
       h("p", { class: "eyebrow", text: "Bon de travail" }), h("h3", { text: `Ticket ${result.ticket.id}` }),
       h("p", { text: p ? p.title : "" }), h("small", { text: "Créé via le serveur MCP après votre approbation." }));
   }
+  // Pas de décision attendue : soit rien à afficher, soit le motif d'un ticket non créé.
   if (!result.awaiting_approval || !p) {
     return result.ticket ? h("p", { class: "facet check", text: result.ticket.detail || "Ticket non créé." }) : null;
   }
@@ -502,6 +562,7 @@ function workOrder(result, card) {
   const save = h("button", { class: "btn", type: "button", hidden: true }, "Enregistrer cette version");
   const reject = h("button", { class: "btn ghost", type: "button" }, "Rejeter");
   const sync = () => {
+    // Texte modifié : « Approuver » est bloqué et « Enregistrer cette version » apparaît (nouvelle empreinte côté serveur).
     const changed = title.value.trim() !== p.title || desc.value.trim() !== p.description;
     approve.disabled = changed; save.hidden = !changed;
     note.textContent = changed ? "Texte modifié : enregistrez-le, puis approuvez la nouvelle version." : "Rien n'est créé avant votre approbation du texte exact ci-dessus.";
@@ -509,14 +570,17 @@ function workOrder(result, card) {
   title.addEventListener("input", sync); desc.addEventListener("input", sync); sync();
   // Envoie la décision (approuver avec l'empreinte du contenu, modifier ou rejeter) puis réaffiche la carte.
   const decide = async (body) => {
+    // Boutons désactivés pendant l'envoi : empêche un double clic (le serveur est de toute façon idempotent).
     for (const b of [approve, save, reject]) b.disabled = true;
     try {
       const next = await api(`/runs/${result.run_id}/decision`, { method: "POST", body });
+      // La carte est redessinée avec l'état renvoyé par le serveur (ticket créé, nouveau contenu à approuver...).
       card.replaceWith(answerCard(next));
       if (body.action === "approve" && next.ticket && next.ticket.id) toast(`Ticket ${next.ticket.id} créé`, "ok");
       if (body.action === "reject") toast("Brouillon rejeté : rien n'a été créé.", "ok");
     } catch (e) { toast(e.message); sync(); reject.disabled = false; }
   };
+  // L'approbation envoie l'empreinte du contenu AFFICHÉ : le serveur refuse si elle ne correspond plus.
   approve.addEventListener("click", () => decide({ action: "approve", content_sha256: p.content_sha256 }));
   save.addEventListener("click", () => decide({ action: "edit", title: title.value, description: desc.value }));
   reject.addEventListener("click", () => decide({ action: "reject" }));
@@ -540,6 +604,7 @@ async function openSource(c) {
   document.body.append(drawer);
   drawer.showModal();
   try {
+    // Trois chargements protégés par les droits : texte exact de l'extrait, rendu de la page, image de la figure.
     const info = await api(`/documents/${c.document_id}/elements/${c.element_id}`);
     const pageImg = await imageURL(`/documents/${c.document_id}/pages/${c.page}`);
     const figure = info.has_image ? await imageURL(`/documents/${c.document_id}/elements/${c.element_id}/image`) : null;
@@ -555,6 +620,180 @@ async function openSource(c) {
   }
 }
 
+// ------------------------------------------------------------------- conversation vocale
+// Envoie un enregistrement au serveur et renvoie le texte prononcé (Whisper chez Groq ; l'audio n'est pas conservé).
+async function transcribe(blob) {
+  const form = new FormData();
+  // L'extension n'est qu'indicative ; le serveur se fie au type déclaré par le navigateur (ex. audio/webm).
+  form.append("audio", blob, blob.type.includes("ogg") ? "voix.ogg" : "voix.webm");
+  const data = await api("/voice/transcribe", { method: "POST", form });
+  return (data.text || "").trim();
+}
+
+// Ce que dit Maïa pendant le traitement : à chaque étape terminée du graphe, elle annonce la suivante.
+const NARRATION = {
+  check_access: "J'analyse votre demande…", analyze: "Je cherche dans les manuels…",
+  retrieve: "Je lis les extraits trouvés…", consult_history: "Je consulte l'historique de l'équipement…",
+  generate: "Je vérifie chaque phrase dans les sources…", verify: "Je mets la réponse en forme…",
+  respond: "C'est prêt.", prepare_ticket: "J'ai préparé un bon de travail.",
+};
+
+// Page Conversation : on parle à Maïa, elle répond à voix haute. Les réponses restent affichées en dessous,
+// avec leurs sources cliquables et, s'il y a lieu, le bon de travail à approuver à l'écran.
+function pageConversation(page) {
+  // Préférences gardées le temps de la session (changer de page ne les perd pas).
+  const v = state.voice ||= { items: [], handsFree: false, speakOn: canSpeak, equipmentId: null, greeted: false };
+  const avatar = new Avatar();
+  const status = h("p", { class: "voice-status", "aria-live": "polite" });
+  const thread = h("div", { class: "thread voice-thread" });
+  const say = (message) => { status.textContent = message; };
+  let recorder = null, busy = false, alive = true;
+
+  // Quitter la page coupe le micro et la voix (route() appelle state.cleanup avant d'afficher une autre page).
+  state.cleanup = () => { alive = false; recorder?.stop(); stopSpeaking(); };
+
+  // Choix de l'équipement concerné (même fenêtre que dans l'Assistant).
+  const chip = h("button", { class: "chip equip", type: "button" });
+  const paintChip = () => {
+    const e = typeOf(v.equipmentId);
+    put(chip, icon(e ? e.type : "fleet"), h("span", { text: e ? e.name : "Équipement non précisé" }), e ? h("code", { text: e.id }) : null);
+  };
+  chip.addEventListener("click", () => equipmentPicker(v.equipmentId, (id) => { v.equipmentId = id; paintChip(); }));
+  paintChip();
+
+  // Interrupteurs : « Mains libres » relance l'écoute après chaque réponse ; « Voix » active la lecture à voix haute.
+  const toggle = (label, key, onChange = () => {}) => {
+    const input = h("input", { type: "checkbox" });
+    input.checked = v[key];
+    input.addEventListener("change", () => { v[key] = input.checked; onChange(input.checked); });
+    return h("label", { class: "switch" }, input, h("span", { class: "track" }), label);
+  };
+
+  // Lit la réponse (si la voix est activée) en animant la bouche de l'avatar, puis relance l'écoute en mains libres.
+  const answerAloud = async (result) => {
+    if (v.speakOn && canSpeak) {
+      avatar.set("speaking");
+      say("Maïa répond… (touchez l'avatar pour l'interrompre)");
+      await speak(spokenText(result, docLabel), { onWord: () => avatar.word() });
+    }
+    if (!alive) return;
+    avatar.set("idle");
+    say(canRecord ? "Touchez le micro pour poser une autre question." : "Écrivez votre prochaine question.");
+    // Pas de relance automatique quand un ticket attend une décision : l'utilisateur doit d'abord lire l'écran.
+    if (v.handsFree && canRecord && !result.response.proposed_action && result.response.status !== "refused") listen();
+  };
+
+  // Un tour de conversation à partir d'un texte (dicté ou tapé) : même traitement que l'Assistant, en flux.
+  const ask = async (question) => {
+    busy = true;
+    const item = { question, equipmentId: v.equipmentId, photoURL: null, result: null };
+    v.items.push(item);
+    thread.querySelector(".voice-empty")?.remove();
+    thread.append(questionCard(item));
+    avatar.set("thinking");
+    say("Je réfléchis…");
+    const form = new FormData();
+    form.append("question", question);
+    if (v.equipmentId) form.append("equipment_id", v.equipmentId);
+    pulse(true);
+    try {
+      for await (const event of streamAsk(form)) {
+        if (event.type === "step" && NARRATION[event.node]) say(NARRATION[event.node]);
+        if (event.type === "error") throw new Error(event.detail);
+        if (event.type === "result") item.result = event.result;
+      }
+      if (!item.result) throw new Error("Réponse incomplète. Réessayez.");
+      const card = answerCard(item.result);
+      thread.append(card);
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+      busy = false;
+      await answerAloud(item.result);
+    } catch (e) {
+      busy = false;
+      avatar.set("idle");
+      say(e.message);
+      if (v.speakOn) speak(e.message);
+    } finally { pulse(false); }
+  };
+
+  // Écoute : enregistre jusqu'au silence, transcrit, puis pose la question.
+  const listen = async () => {
+    if (busy || !alive) return;
+    stopSpeaking();
+    recorder = new Recorder({ onLevel: (lvl) => avatar.level(lvl) });
+    avatar.set("listening");
+    mic.classList.add("recording");
+    say("Je vous écoute… (je m'arrête quand vous vous taisez)");
+    try {
+      const blob = await recorder.record();
+      mic.classList.remove("recording");
+      if (!alive) return;
+      if (!blob) { avatar.set("idle"); say("Je n'ai rien entendu. Touchez le micro et parlez près de lui."); return; }
+      avatar.set("thinking");
+      say("Je transcris ce que vous avez dit…");
+      const question = await transcribe(blob);
+      if (!question || question.length < 3) { avatar.set("idle"); say("Je n'ai pas compris. Pouvez-vous répéter ?"); return; }
+      await ask(question);
+    } catch (e) {
+      mic.classList.remove("recording");
+      avatar.set("idle");
+      say(e.name === "NotAllowedError" ? "Accès au micro refusé : autorisez-le dans la barre d'adresse du navigateur." : e.message);
+    }
+  };
+
+  // Le gros bouton micro : écouter, ou terminer tout de suite si l'écoute est en cours.
+  const mic = h("button", { class: "voice-mic", type: "button", disabled: !canRecord, "aria-label": "Parler à Maïa" }, icon("mic", "big"));
+  mic.addEventListener("click", () => {
+    if (recorder?.active) { recorder.stop(); return; }
+    if (!v.greeted && v.speakOn) {
+      // Première fois : Maïa se présente (le navigateur n'autorise la voix qu'après un geste de l'utilisateur).
+      v.greeted = true;
+      avatar.set("speaking");
+      say("Maïa se présente…");
+      speak(`Bonjour ${state.user.full_name.split(" ")[0]}, je suis Maïa. Décrivez-moi le problème.`,
+        { onWord: () => avatar.word() }).then(() => alive && listen());
+      return;
+    }
+    listen();
+  });
+  // Toucher l'avatar pendant qu'il parle l'interrompt (utile pour enchaîner sans attendre la fin).
+  avatar.node.addEventListener("click", () => {
+    if (avatar.node.classList.contains("speaking")) { stopSpeaking(); avatar.set("idle"); say("Interrompue. Touchez le micro pour continuer."); }
+  });
+
+  // Saisie au clavier : même conversation, utile dans un lieu bruyant ou sans micro.
+  const typed = h("input", { type: "text", maxlength: 2000, placeholder: "…ou écrivez votre question à Maïa", "aria-label": "Question écrite" });
+  const typedForm = h("form", { class: "voice-typed" }, typed,
+    h("button", { class: "btn primary", type: "submit", "aria-label": "Envoyer" }, icon("send")));
+  typedForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = typed.value.trim();
+    if (q.length < 3 || busy) return;
+    typed.value = "";
+    stopSpeaking();
+    ask(q);
+  });
+
+  say(canRecord ? "Touchez le micro et parlez : Maïa vous répond à voix haute, avec ses sources."
+    : "Ce navigateur ne permet pas d'enregistrer la voix : écrivez votre question, Maïa répondra à voix haute.");
+  if (!v.items.length) {
+    thread.append(h("div", { class: "voice-empty" }, h("p", { class: "eyebrow", text: "Conversation" }),
+      h("p", { text: "Les réponses s'affichent ici avec leurs sources. Un bon de travail ne s'approuve jamais à la voix : toujours à l'écran." })));
+  }
+  for (const item of v.items) thread.append(questionCard(item), item.result ? answerCard(item.result) : h("div"));
+
+  page.append(h("div", { class: "voice-layout" },
+    h("section", { class: "voice-card card" },
+      avatar.node,
+      h("h2", { class: "voice-name" }, "Maïa", h("small", { text: "assistante vocale de maintenance" })),
+      status, mic,
+      h("div", { class: "voice-options" }, chip,
+        toggle("Mains libres", "handsFree"),
+        toggle("Voix", "speakOn", (on) => { if (!on) stopSpeaking(); })),
+      typedForm),
+    thread));
+}
+
 // ------------------------------------------------------------------------- parc
 // Page Parc : équipements autorisés ; un clic affiche tickets ouverts et incidents (via le serveur MCP).
 function pagePark(page) {
@@ -565,6 +804,7 @@ function pagePark(page) {
     put(detail, h("div", { class: "detail-head" }, icon(e.type, "big"), h("div", {}, h("h2", { text: e.name }), h("code", { text: e.id }))),
       h("div", { class: "loading", text: "Interrogation du serveur MCP…" }));
     try {
+      // Deux appels en parallèle, tous deux transmis au serveur MCP qui revérifie les droits.
       const [tickets, history] = await Promise.all([api(`/equipment/${e.id}/tickets`), api(`/equipment/${e.id}/history`)]);
       detail.querySelector(".loading").replaceWith(
         h("h3", { text: `Tickets ouverts · ${tickets.length}` }),
@@ -593,6 +833,7 @@ function pageLibrary(page) {
   const search = h("input", { type: "search", placeholder: "Filtrer : concentrateur, AirSep, OMS…", "aria-label": "Filtrer les documents" });
   const shelf = h("div", { class: "shelf" });
   const paint = () => {
+    // Filtre en direct sur le titre, l'éditeur, la marque et le type d'appareil.
     const q = search.value.toLowerCase();
     put(shelf, ...docs.filter((d) => !q || `${d.title} ${d.publisher} ${d.brand || ""} ${TYPE_NAMES[d.equipment_type]}`.toLowerCase().includes(q))
       .map((d) => h("button", { class: `book ${d.type.replace(/\W+/g, "-")}`, onclick: () => viewer(d) },
@@ -615,6 +856,7 @@ async function viewer(d) {
     img.alt = `${d.title}, page ${pageNo}`;
     try { img.src = await imageURL(`/documents/${d.document_id}/pages/${pageNo}`); } catch (e) { toast(e.message); }
   };
+  // Page suivante ou précédente, sans sortir des bornes du document ; les flèches du clavier fonctionnent aussi.
   const move = (step) => { pageNo = Math.min(d.pages, Math.max(1, pageNo + step)); load(); };
   put(dialog, h("div", { class: "drawer-head" }, h("div", {}, h("p", { class: "eyebrow", text: `${d.publisher} · ${d.licence}` }), h("h2", { text: d.title })),
     h("button", { class: "icon-btn", "aria-label": "Fermer", onclick: () => dialog.close() }, icon("close"))),
@@ -640,6 +882,7 @@ async function pageJournal(page) {
       const d = h("details", { class: "entry" }, h("summary", {},
         h("span", { class: `dot ${s.tone}` }), h("span", { class: "mono", text: row.created_at.slice(0, 16).replace("T", " ") }),
         h("b", { text: row.question }), h("span", { class: `tag ${s.tone}`, text: s.stamp })));
+      // La carte réponse n'est construite qu'à la première ouverture de la ligne (chargement plus rapide).
       d.addEventListener("toggle", () => { if (d.open && d.children.length === 1) d.append(answerCard(row.result)); }, { once: false });
       return d;
     })) : h("p", { class: "lede", text: "Aucun échange enregistré. Les échanges sont chiffrés et effacés après 30 jours." }));
@@ -652,6 +895,7 @@ async function pageSupervision(page) {
   page.append(h("div", { class: "loading", text: "Calcul des indicateurs…" }));
   try {
     const s = await api("/stats");
+    // total au moins 1 : évite une division par zéro quand il n'y a encore aucune demande.
     const total = Math.max(1, s.runs);
     const tile = (label, value, sub) => h("div", { class: "tile card" }, h("small", { text: label }), h("b", { text: value }), sub ? h("span", { class: "fine", text: sub }) : null);
     put(page, 
@@ -664,6 +908,7 @@ async function pageSupervision(page) {
         Object.entries(STATUS).map(([key, v]) => {
           const n = s.by_status[key] || 0;
           const bar = h("span", { class: `bar ${v.tone}` });
+          // Largeur de la barre = part des demandes ayant ce statut.
           bar.style.width = `${(100 * n) / total}%`;
           return h("div", { class: "bar-row" }, h("span", { text: v.stamp }), h("div", { class: "bar-track" }, bar), h("b", { text: n }));
         }))),
@@ -677,6 +922,7 @@ async function pageSupervision(page) {
 }
 
 // ------------------------------------------------------------------------ démarrage
+// Respecte le réglage « réduire les animations » du système.
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) document.body.classList.add("calm");
 // Démarrage : session existante -> application ; sinon écran de connexion.
 if (state.token) boot(); else renderLogin();

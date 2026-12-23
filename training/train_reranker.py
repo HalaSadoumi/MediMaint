@@ -32,21 +32,26 @@ def score(model, tok, query: str, passages: list[str]) -> list[float]:
     out: list[float] = []
     with torch.inference_mode():
         for i in range(0, len(passages), 16):
+            # Le tokenizer forme des paires (question, passage) ; seul le passage est tronqué si la paire dépasse 256 tokens.
             batch = tok([query] * len(passages[i:i + 16]), passages[i:i + 16], truncation="only_second", padding=True,
                         max_length=MAX_LEN, return_tensors="pt")
+            # Le modèle renvoie un score (logit) par paire : plus il est élevé, plus le passage répond à la question.
             out += model(**batch).logits.reshape(-1).tolist()
     return out
 
 
 def build_pools(triplets: list[dict], elements: dict[str, Element]) -> list[dict]:
     """Candidats fixes (20 premiers de l'index texte), identiques pour les trois systèmes."""
+    # Regroupe les triplets d'une même question : toutes leurs bonnes réponses forment l'ensemble « gold ».
     pools: dict[tuple, dict] = {}
     for t in triplets:
+        # Question qui nomme l'équipement : recherche sans filtre de type ; sinon, filtrée par type (comme en production).
         scope = None if t["named"] else t["equipment_type"]
         pool = pools.setdefault((t["query"], scope, t["brand"]), {"query": t["query"], "named": t["named"],
                                                                   "gold": set()})
         pool["gold"].update(t["gold_uids"])
     for (query, scope, brand), pool in pools.items():
+        # Les 20 premiers candidats de l'index : les trois systèmes comparés reclassent exactement la même liste.
         hits = index.search("text", encoders.embed_query(query), ("respiratoire", "neonatalogie", "responsables"),
                             scope, None if pool["named"] else brand, 20, figure=False)
         pool["candidates"] = [u for u, _ in hits if u in elements]
@@ -62,12 +67,14 @@ def evaluate(pools: list[dict], elements: dict, model=None, tok=None) -> dict:
         if model is not None:
             texts = [passage_text(elements[u], p["named"], False) for u in ranked]
             scores = score(model, tok, p["query"], texts)
+            # Tri des candidats par score décroissant.
             ranked = [u for _, u in sorted(zip(scores, ranked, strict=True), key=lambda x: -x[0])]
         rows.append((ranked, p["gold"]))
     return summarize(rows)
 
 
 def main() -> None:
+    # Options en ligne de commande : nombre d'époques (passages complets sur les données) et taux d'apprentissage.
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--lr", type=float, default=3e-5)
@@ -76,6 +83,7 @@ def main() -> None:
     # Graines fixes : entraînement reproductible.
     torch.manual_seed(7)
     rng = random.Random(7)
+    # Triplets produits par training/build_triplets.py (un objet JSON par ligne).
     triplets = [json.loads(line) for line in (HERE / "triplets.jsonl").read_text(encoding="utf-8").splitlines()]
     with session() as db:
         elements = {e.uid: e for e in db.scalars(select(Element))}
@@ -86,6 +94,7 @@ def main() -> None:
     index.client().close()          # libère l'index : l'application reste utilisable
 
     s.models_dir.mkdir(parents=True, exist_ok=True)
+    # Modèle de départ : le reranker multilingue d'origine, chargé en float32 (calcul précis et rapide sur ce CPU).
     tok = AutoTokenizer.from_pretrained(s.reranker_base)
     model = AutoModelForSequenceClassification.from_pretrained(s.reranker_base, dtype=torch.float32)
     model.eval()
@@ -102,14 +111,18 @@ def main() -> None:
     for module in (model.base_model.embeddings, *layers[:6]):
         for parameter in module.parameters():
             parameter.requires_grad = False
+    # Seuls les paramètres non gelés (les 6 dernières couches et la tête de classement) sont entraînés.
     params = [p for p in model.parameters() if p.requires_grad]
     # AdamW avec décroissance des poids ; le taux d'apprentissage baisse linéairement jusqu'à 10 % en fin d'entraînement.
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
+    # Lots de 8 triplets ; steps = nombre total de mises à jour, pour faire décroître le taux d'apprentissage.
     size, steps = 8, args.epochs * (len(split["train"]) // 8)
     scheduler = torch.optim.lr_scheduler.LinearLR(optimizer, 1.0, 0.1, total_iters=steps)
     # Score à battre : le reranker d'origine sur la validation.
     best, best_state, started = report["validation"]["reranker_origine"]["ndcg@5"], None, time.time()
+    # Une époque = un passage complet sur les triplets d'entraînement, dans un ordre mélangé.
     for epoch in range(1, args.epochs + 1):
+        # Mode entraînement (active le dropout) ; model.eval() le désactive pour les mesures.
         model.train()
         rng.shuffle(split["train"])
         total = 0.0
@@ -119,12 +132,15 @@ def main() -> None:
             # Un seul passage dans le modèle pour 8 paires (question, positif) et 8 paires (question, négatif).
             enc = tok(queries * 2, [t["positive"] for t in batch] + [t["negative"] for t in batch],
                       truncation="only_second", padding=True, max_length=MAX_LEN, return_tensors="pt")
+            # Ligne 0 : scores des 8 passages positifs ; ligne 1 : scores des 8 passages négatifs.
             logits = model(**enc).logits.reshape(2, size)
             # softplus(négatif - positif) : la perte baisse quand le passage positif obtient un meilleur score que le négatif.
             loss = torch.nn.functional.softplus(logits[1] - logits[0]).mean()       # perte par paires
+            # Rétropropagation : calcule comment modifier chaque paramètre pour réduire la perte.
             loss.backward()
             # Limite la norme des gradients : évite les mises à jour trop brutales.
             torch.nn.utils.clip_grad_norm_(params, 1.0)
+            # Applique la mise à jour, fait évoluer le taux d'apprentissage, puis remet les gradients à zéro.
             optimizer.step()
             scheduler.step()
             optimizer.zero_grad(set_to_none=True)
@@ -134,8 +150,10 @@ def main() -> None:
         val = evaluate(pools["validation"], elements, model, tok)
         report["history"].append({"epoch": epoch, "loss": round(total / (len(split["train"]) // size), 4), **val})
         print(report["history"][-1], f"{time.time() - started:.0f} s", flush=True)
+        # Meilleure que tout ce qui précède (y compris le reranker d'origine) : on garde cette version.
         if val["ndcg@5"] > best:
             best = val["ndcg@5"]
+            # Copie des poids (sans la table de vocabulaire, gelée et donc inchangée).
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items() if "embeddings" not in k}
             # Sauvegarde intermédiaire : une interruption ne fait pas perdre la meilleure époque.
             torch.save(best_state, s.models_dir / "reranker_checkpoint.pt")
@@ -146,8 +164,10 @@ def main() -> None:
         # Mesure finale du modèle retenu sur la validation et sur le test (types jamais vus).
         report[name]["reranker_adapte"] = evaluate(pool, elements, model, tok)
         print(name, "adapté", report[name]["reranker_adapte"], flush=True)
+    # Activé seulement si l'adaptation a battu le reranker d'origine sur la validation.
     report["active"] = best_state is not None
     if best_state:
+        # Version datée, ex. reranker-20261221-1520.
         version = "reranker-" + time.strftime("%Y%m%d-%H%M")
         target = s.models_dir / version
         # Sauvegarde en float16 (deux fois plus léger), puis bascule du pointeur ; l'ancienne version reste en « previous ».

@@ -17,7 +17,9 @@ from medimaint.config import ROOT, get_settings
 # Crée ou complète le fichier .env : chaque secret manquant est généré au hasard, les valeurs existantes sont gardées.
 def ensure_env() -> None:
     path = ROOT / ".env"
+    # Point de départ : le .env existant, ou le modèle .env.example lors de la toute première installation.
     text = path.read_text(encoding="utf-8") if path.exists() else (ROOT / ".env.example").read_text(encoding="utf-8")
+    # Chaque secret est associé à sa fonction de génération (aléatoire cryptographique, module secrets).
     for name, make in (("JWT_SECRET", lambda: secrets.token_urlsafe(48)),
                        ("APPROVAL_SECRET", lambda: secrets.token_urlsafe(48)),
                        ("DATA_KEY", lambda: Fernet.generate_key().decode()),
@@ -41,6 +43,7 @@ def seed_database() -> None:
     from medimaint.db import Equipment, Incident, User, session
     from medimaint.security import MANAGER, hash_password
 
+    # Un même mot de passe pour les trois comptes de démonstration, lu dans .env.
     password = get_settings().demo_password.get_secret_value()
     # Trois profils pour montrer le contrôle d'accès : une technicienne respiratoire, un technicien
     # néonatalogie et une responsable qui voit tout.
@@ -51,6 +54,7 @@ def seed_database() -> None:
         for username, name, role, groups in users:
             db.merge(User(username=username, full_name=name, role=role, groups=groups,
                           password_hash=hash_password(password)))
+        # Inventaire fictif : un équipement par marque documentée (voir corpus/equipment.py).
         for a in ASSETS:
             t = TYPES[a["type"]]
             db.merge(Equipment(id=a["id"], equipment_type=t.id, brand=a["brand"], family=t.family, group=t.group,
@@ -68,8 +72,10 @@ def seed_database() -> None:
 def main() -> None:
     if "--skip-env" not in sys.argv:        # en conteneur, les secrets viennent de l'environnement
         ensure_env()
+    # Imports tardifs : ils ne sont chargés qu'une fois le fichier .env prêt.
     from corpus import download
     from scripts import ingest
+    # Ordre : 1) télécharger le corpus réel, 2) remplir la base, 3) construire l'index de recherche.
     download.main()
     seed_database()
     ingest.run()

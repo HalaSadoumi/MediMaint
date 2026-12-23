@@ -36,7 +36,9 @@ def fetch_documents(client: httpx.Client) -> None:
         # Déjà présent et identique : rien à faire.
         if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == doc["sha256"]:
             continue
+        # Téléchargement chez l'éditeur (NEST360, OMS...) ; raise_for_status arrête tout en cas d'erreur HTTP.
         data = client.get(doc["url"]).raise_for_status().content
+        # L'empreinte SHA-256 garantit qu'on indexe exactement le document qui a été relu et annoté.
         digest = hashlib.sha256(data).hexdigest()
         if digest != doc["sha256"]:
             raise SystemExit(f"{doc['document_id']} : le fichier publié a changé (empreinte {digest}). "
@@ -69,6 +71,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
         return
     events: list[dict] = []
     for t in TYPES.values():
+        # Codes produit FDA de la classe d'appareil, ex. CAW pour les concentrateurs d'oxygène.
         codes = " ".join(f'"{c}"' for c in t.fda_codes)
         # Rapports limités aux codes produit FDA du type d'appareil : une recherche par marque seule ramènerait
         # des appareils sans rapport portant le même nom.
@@ -77,6 +80,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
         queries = [(b, f'(device.brand_name:"{b}" device.manufacturer_d_name:"{b}") AND {same_class}')
                    for b in t.brands]
         queries.append((None, same_class))
+        # Rapports retenus pour ce type, indexés par numéro (évite les doublons entre requêtes).
         found: dict[str, dict] = {}
         for brand, query in queries:
             response = client.get(FDA_URL, params={
@@ -85,6 +89,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
                 "sort": "date_of_event:desc", "limit": 40})
             # Pause entre deux requêtes : respecte la limite de débit de l'API sans clé.
             time.sleep(0.4)
+            # openFDA répond 404 quand aucun rapport ne correspond : ce n'est pas une erreur.
             if response.status_code == 404:
                 continue
             kept = 0
@@ -97,6 +102,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
                 # On ignore les récits trop courts ou trop longs, les rapports sans problème et les doublons.
                 if not 60 <= len(text) <= 1200 or not problems or r["report_number"] in found:
                     continue
+                # Date au format AAAAMMJJ convertie en AAAA-MM-JJ.
                 d = r["date_of_event"]
                 found[r["report_number"]] = {
                     "report_number": r["report_number"], "date": f"{d[:4]}-{d[4:6]}-{d[6:]}",

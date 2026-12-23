@@ -64,9 +64,10 @@ Web / Telegram / WhatsApp -> FastAPI (JWT, RBAC, quotas) -> LangGraph
 | `medimaint/api.py`, `web/` | API et interface web (HTML, CSS, JavaScript sans framework) |
 | `prompts/` | prompts versionnés |
 | `corpus/`, `training/`, `evaluation/` | sources, adaptation du reranker, 150 scénarios |
+| `medimaint/voice.py`, `web/voice.js` | conversation vocale avec l'avatar Maïa ([fonctionnement](docs/8_voix_avatar.md)) |
 | `medimaint/telegram.py` | client Telegram facultatif, sans port ouvert ([mise en route](docs/5_telegram.md)) |
 | `medimaint/whatsapp.py` | client WhatsApp facultatif ([mise en route](docs/4_whatsapp.md)) |
-| `docs/` | cadrage, fiche de limites, scénario de soutenance, WhatsApp, Telegram, [MCP Inspector](docs/6_mcp_inspector.md), [LangSmith](docs/7_langsmith.md) |
+| `docs/` | cadrage, fiche de limites, scénario de soutenance, WhatsApp, Telegram, [MCP Inspector](docs/6_mcp_inspector.md), [LangSmith](docs/7_langsmith.md), [voix et avatar](docs/8_voix_avatar.md) |
 
 ## Évaluer et adapter
 

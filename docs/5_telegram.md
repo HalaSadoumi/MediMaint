@@ -27,6 +27,7 @@ Ne jamais publier le jeton : il donne le contrôle du bot. En cas de fuite, `/re
 - **Question** : écrire le symptôme. Pour l'historique ou un ticket, commencer par l'identifiant de l'équipement :
   `CONC-AIRSEP aucun débit, prépare un ticket`
 - **Photo** : envoyer la photo, avec une légende facultative.
+- **Message vocal** : maintenir le micro de Telegram et parler. Le bot affiche ce qu'il a compris (« Compris : … »), puis répond par écrit.
 - **Ticket** : le bot affiche le titre et la description complets, avec deux boutons **Approuver** et **Rejeter**. Seul le contenu affiché peut être approuvé ; pour le modifier, utiliser l'interface web.
 
 ## Sécurité

@@ -50,6 +50,7 @@ def main() -> None:
         rows = [e for e in db.scalars(select(Element).where(Element.kind == "section").order_by(Element.uid))
                 if e.document_id.startswith(("module_", "aide_")) and len(e.text) >= 60]
     by_uid = {e.uid: e for e in rows}
+    # seen évite deux triplets identiques (même question, même passage positif).
     triplets, seen = [], set()
     for e in rows:
         title = short_title(e.title)
@@ -59,18 +60,21 @@ def main() -> None:
         # Autres sections qui répondent aussi à la question (même symptôme, même appareil) : toutes comptent comme bonnes réponses.
         equivalents = [n.uid for n in rows if n.equipment_type == e.equipment_type and n.brand in (None, e.brand)
                        and meaning.get(short_title(n.title)) == meaning[title]]
+        # Nom de l'appareil inséré dans les questions françaises, ex. « concentrateur d'oxygène airsep ».
         name = TYPES[e.equipment_type].name.lower() + (f" {e.brand}" if e.brand else "")
         # Requêtes : chaque traduction française du titre, plus le titre anglais d'origine.
         queries = [(rng.choice(TEMPLATES).format(t=v, e=name), "fr") for v in french[title]]
         queries.append((f"{title} ({e.equipment_type.replace('_', ' ')}{' ' + e.brand if e.brand else ''})", "en"))
         for n, (query, language) in enumerate(queries):
             # Comme en production : équipement connu -> nom retiré (filtre) ; inconnu -> nom conservé.
+            # Une question sur deux nomme l'équipement, l'autre non : le modèle apprend les deux situations.
             named = (len(triplets) + n) % 2 == 0
             if not named:
                 query = strip_equipment(query, e.equipment_type) if language == "fr" else title
             # Négatifs difficiles : passages proches selon l'index, mais qui ne répondent pas à la question.
             hits = index.search("text", encoders.embed_query(query), ALL_GROUPS,
                                 None if named else e.equipment_type, None, 40, figure=False)
+            # same : même symptôme sur un autre appareil ; other : autre passage proche. Les bonnes réponses sont écartées.
             same, other = [], []
             for uid, _ in hits:
                 n_ = by_uid.get(uid)
@@ -83,6 +87,7 @@ def main() -> None:
             if not negatives or (query, e.uid) in seen:
                 continue
             seen.add((query, e.uid))
+            # 60 % de négatifs « même symptôme, autre appareil » (les plus difficiles), 40 % d'autres passages proches.
             negative = negatives[0] if rng.random() < .6 else negatives[-1]
             # Un triplet = (question, passage positif, passage négatif), avec ses métadonnées.
             triplets.append({"split": split_of(e.equipment_type), "language": language, "named": named, "query": query,
@@ -90,6 +95,7 @@ def main() -> None:
                              "negative_uid": negative.uid, "gold_uids": equivalents,
                              "positive": passage_text(e, named, False),
                              "negative": passage_text(negative, named, False)})
+    # Écriture : un triplet JSON par ligne, puis un résumé (nombre par ensemble et par langue).
     path = HERE / "triplets.jsonl"
     path.write_text("\n".join(json.dumps(t, ensure_ascii=False) for t in triplets) + "\n", encoding="utf-8")
     print(len(triplets), "triplets", Counter(t["split"] for t in triplets), Counter(t["language"] for t in triplets))

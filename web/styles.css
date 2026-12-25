@@ -1,6 +1,21 @@
 /* MediMaint AI · « Atelier biomédical : plan & pouls » */
+/* ============================================================================================ */
+/* RÔLE DU FICHIER : L'APPARENCE DE TOUTE L'INTERFACE */
+/* Thème « atelier biomédical » : fond bleu nuit façon plan technique, cartes couleur papier, accents cyan, */
+/* tracé d'électrocardiogramme (ECG) qui « bat » plus vite pendant un traitement. */
+/* NOTIONS CSS UTILISÉES */
+/*   - Sélecteur : à qui s'applique la règle. « .btn » = éléments de classe btn ; « .btn.primary » = les deux classes ; */
+/*     « .rail a » = liens à l'intérieur de .rail ; « :hover » = survol ; « ::marker » = puce d'une liste. */
+/*   - Variables : définies dans :root (--ink, --cyan...) et lues avec var(--cyan) : changer une couleur ici la change partout. */
+/*   - Mise en page : « display: grid » (grille de lignes et colonnes) et « display: flex » (alignement sur une ligne). */
+/*   - Animations : @keyframes décrit les étapes d'une animation ; « animation: nom durée » l'applique. */
+/*   - @media (max-width: 900px) : règles appliquées seulement sur petit écran (téléphone, tablette) : « responsive ». */
+/*   - Unités : rem (relative à la taille du texte de base), px (pixels), vh (pour cent de la hauteur de l'écran). */
+/* Le JavaScript change surtout des CLASSES (ex. « busy », « speaking ») ; c'est ce fichier qui décide de l'effet visuel. */
+/* ============================================================================================ */
 /* Variables de thème : couleurs (encre bleu nuit, papier, cyan), statuts (ok, avertissement, erreur), polices. */
 /* Polices système uniquement (Bahnschrift, Segoe, Cascadia) : rien n'est téléchargé depuis Internet. */
+/* :root = la racine du document ; les variables définies ici sont accessibles partout. */
 :root {
   --ink: #0b1e2d;
   --ink-2: #12304a;
@@ -21,6 +36,7 @@
   --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 }
+/* box-sizing: border-box : la largeur d'un élément inclut ses marges intérieures et sa bordure (calculs plus simples). */
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 /* Fond « plan technique » : deux halos colorés et une grille de 28 px dessinée en dégradés CSS. */
@@ -270,6 +286,7 @@ body.busy .ecg { opacity: 1; }
   background: rgba(11, 30, 45, .85); border: 3px dashed var(--cyan); color: var(--cyan); font-family: var(--display); font-size: 1.6rem; }
 .dropping .drop-veil { display: grid; }
 
+/* Fenêtres <dialog> : choix d'équipement, tiroir des sources, liseuse de documents. */
 /* ------------------------------------------------------------------ fenêtres */
 /* Fenêtres : choix d'équipement (.picker) et tiroir des sources (.drawer) qui glisse depuis la droite. */
 dialog { border: 0; padding: 0; color: var(--text); }
@@ -364,6 +381,8 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .toast.gone { opacity: 0; transform: translateY(10px); }
 
 
+/* Page Conversation : avatar Maïa (états idle / listening / thinking / speaking, choisis par la classe CSS), */
+/* gros bouton micro, bouton rouge « Arrêter Maïa », onglets « En cours » et « Historique ». */
 /* ---------------------------------------------------------------- conversation vocale */
 /* Bouton micro de la zone de saisie : rouge pendant l'enregistrement, avec un anneau qui suit le volume (--level). */
 .mic { color: #0f7b8f; width: 3rem; height: 3rem; border: 1.5px solid #b9ad95; position: relative; }
@@ -457,6 +476,7 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 .avatar-stage.thinking .mouth { --amp: .1; }
 .avatar-stage.speaking .halo { stroke: var(--violet); opacity: .6; animation: speak-halo 1.2s ease-in-out infinite; }
 .avatar-stage.speaking .mouth { stroke: var(--violet); }
+/* Animations de l'avatar : respiration, clignement des yeux, rotation (réflexion), balayage des yeux, halo de parole. */
 @keyframes breathe { 50% { transform: translateY(-3px); } }
 @keyframes blink-eye { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -475,12 +495,14 @@ figcaption { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
 body.calm *, body.calm *::before { animation: none !important; transition: none !important; }
 body.calm .blueprint-art .draw { stroke-dashoffset: 0; }
 /* Si l'utilisateur a demandé moins d'animations dans son système, elles sont toutes coupées. */
+/* Accessibilité : si l'utilisateur a demandé moins d'animations dans son système, on les coupe toutes. */
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; }
   .blueprint-art .draw { stroke-dashoffset: 0; } }
 
 /* -------------------------------------------------------------------- mobile */
 /* Écrans étroits (téléphone) : une seule colonne, navigation déplacée en barre du bas, */
 /* texte du bouton Envoyer masqué, tampon replacé au-dessus du texte. */
+/* Sous 900 px de large : une seule colonne, menu en bas de l'écran, textes de boutons masqués (icônes seules). */
 @media (max-width: 900px) {
   .login { grid-template-columns: 1fr; } .login-art { padding: 2rem 1.4rem 0; } .blueprint-art { max-width: 260px; }
   .shell { grid-template-columns: 1fr; padding-bottom: 4.5rem; }

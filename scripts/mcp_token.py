@@ -7,8 +7,11 @@ Usage :
 
 Les jetons sont signés avec les secrets du fichier .env : ils ne valent que pour cette installation.
 """
+# Script d'aide pour les démonstrations : il fabrique les jetons qu'on colle dans MCP Inspector,
+# l'outil graphique officiel pour tester un serveur MCP à la main.
 from __future__ import annotations
 
+# argparse : lecture des arguments de la ligne de commande (nom du compte, options --minutes et --approve).
 import argparse
 import uuid
 
@@ -20,6 +23,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("user", help="compte de démonstration : amina, karim ou leila")
     parser.add_argument("--minutes", type=int, default=60, help="durée de validité du jeton d'accès")
+    # nargs=3 : l'option --approve attend exactement trois valeurs (équipement, titre, description).
     parser.add_argument("--approve", nargs=3, metavar=("EQUIPEMENT", "TITRE", "DESCRIPTION"),
                         help="émet aussi un jeton d'approbation lié à ce contenu exact")
     args = parser.parse_args()

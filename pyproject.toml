@@ -1,4 +1,6 @@
 # Description du projet et de ses dépendances, lue par uv (uv sync installe tout ce qui est listé ici).
+# Installer ou mettre à jour l'environnement : « uv sync » (crée le dossier .venv avec Python 3.12 et ces paquets).
+# Le fichier uv.lock fige les versions EXACTES installées : tout le monde obtient le même environnement.
 [project]
 name = "medimaint-ai"
 version = "1.0.0"
@@ -25,6 +27,7 @@ dependencies = [
     "pillow>=10",
     # Lecture des PDF et OCR local
     "pymupdf>=1.24",
+    # reportlab : génération de PDF (utilisé par les tests pour fabriquer une page « scannée » à passer à l'OCR).
     "reportlab>=4.2",
     "rapidocr>=3.0",
     "onnxruntime>=1.18",
@@ -42,6 +45,7 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=2.0",
     # Protocole MCP (serveur et client)
     "mcp>=1.12,<2",
+    # pandas : tableaux de données (requis par MLflow pour certains enregistrements).
     "pandas>=2.2",
 ]
 

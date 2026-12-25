@@ -3,6 +3,14 @@
 Les documents, photos et rapports d'incident sont réels (voir sources.json). Seuls les
 identifiants d'inventaire (ASSETS) sont fictifs, comme l'autorise le cahier des charges.
 """
+# ============================================================================================
+# RÔLE DU FICHIER
+# Le « catalogue » des 12 types d'équipements médicaux couverts par les documents, utilisé partout :
+#   - pour reconnaître un appareil dans une question (aliases, voir medimaint/rag/query.py) ;
+#   - pour savoir à quel service (groupe d'accès) il appartient ;
+#   - pour interroger la FDA (codes produit) ;
+#   - pour fabriquer l'inventaire fictif (ASSETS : CONC-AIRSEP, OXYM-GEN...).
+# ============================================================================================
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -15,12 +23,15 @@ FAMILIES = {RESPIRATOIRE: "Oxygénothérapie et assistance respiratoire",
 
 
 # Description d'un type d'équipement : nom affiché, groupe d'accès, codes FDA, synonymes et marques documentées.
+# frozen=True : un type d'équipement ne peut pas être modifié une fois créé.
 @dataclass(frozen=True)
 class EquipmentType:
     id: str
     name: str
     group: str
     fda_codes: tuple[str, ...]      # codes produit FDA de la même classe de dispositif
+    # ex. r"concentrateurs?" reconnaît « concentrateur » et « concentrateurs » ; « d.oxygene » : le « . » remplace
+    # n'importe quel caractère (apostrophe droite ou typographique).
     aliases: tuple[str, ...]        # expressions régulières (texte sans accent, minuscules)
     brands: tuple[str, ...] = ()
 
@@ -31,6 +42,7 @@ class EquipmentType:
 
 
 # Les 12 types d'équipement couverts par les modules NEST360 et la spécification OMS.
+# Dictionnaire « identifiant -> EquipmentType », construit par une compréhension de dictionnaire.
 TYPES: dict[str, EquipmentType] = {t.id: t for t in [
     EquipmentType("oxygen_concentrator", "Concentrateur d'oxygène", RESPIRATOIRE, ("CAW",),
                   (r"concentrateurs?", r"oxygen concentrators?", r"extracteurs? d.oxygene"),
@@ -69,6 +81,7 @@ _PREFIX = {"oxygen_concentrator": "CONC", "oxygen_cylinder": "BOUT", "flow_split
            "bilirubinometer": "BILI", "glucometer": "GLUC", "haemoglobinometer": "HEMO",
            "phototherapy": "PHOT", "radiant_warmer": "TABL"}
 # Un équipement fictif par marque documentée (ou « GEN » s'il n'y a pas de marque), ex. CONC-AIRSEP, GLUC-AC-ACTIVE.
+# Compréhension de liste à deux boucles : pour chaque type, pour chaque marque (ou None s'il n'y en a pas).
 ASSETS: list[dict] = [
     {"id": f"{_PREFIX[t.id]}-{(brand or 'GEN').upper().replace('ACCU-CHEK ', 'AC-').replace(' ', '')}",
      "type": t.id, "brand": brand}

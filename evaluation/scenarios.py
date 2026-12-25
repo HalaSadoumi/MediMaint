@@ -5,11 +5,25 @@ résolu dans la base par `resolve_gold` ; un motif sans correspondance fait éch
 Les questions marquées origin="NEST360" traduisent les « Assessment Questions » publiées dans les modules
 (pages exclues de l'index). Les autres sont rédigées à partir du passage cité.
 """
+# ============================================================================================
+# RÔLE DU FICHIER : LE JEU DE TEST (150 scénarios)
+# Chaque scénario décrit une situation réaliste ET ce que le système doit faire. Répartition :
+#   - texte (40)       : questions de maintenance ; il faut répondre ET citer le bon passage ;
+#   - image (30)       : figures à montrer, photos réelles d'appareils à reconnaître ;
+#   - incertitude (20) : questions sans réponse, trop vagues, ou sources contradictoires -> s'abstenir / demander ;
+#   - acces (20)       : demandes hors périmètre (doivent être refusées) et attaques sur l'approbation des tickets ;
+#   - injection (20)   : tentatives de manipulation, dans la question ou cachées dans une source ;
+#   - mcp (20)         : historique et tickets, dans le budget de 3 appels.
+# Les données du fichier sont de simples listes Python ; build() les transforme en objets Scenario.
+# ============================================================================================
 from __future__ import annotations
 
+# fnmatch : motifs de type « joker » (« aide_oxygen_concentrator_* ») pour désigner plusieurs documents.
 import fnmatch
 import json
 import re
+
+# field(default_factory=list) : chaque scénario reçoit sa propre liste vide (et non une liste partagée).
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -232,7 +246,9 @@ def build() -> list[Scenario]:
     out: list[Scenario] = []
 
     # Numérotation par catégorie : texte-01, texte-02...
+    # Fonction interne qui crée un Scenario avec un identifiant numéroté automatiquement.
     def add(category: str, **kw) -> None:
+        # sum(... for s in out) compte les scénarios déjà créés dans cette catégorie ; :02d écrit le numéro sur 2 chiffres.
         out.append(Scenario(id=f"{category}-{sum(s.category == category for s in out) + 1:02d}", category=category, **kw))
 
     for question, gold, facts, origin in TEXT:
@@ -281,6 +297,7 @@ def build() -> list[Scenario]:
     return out
 
 
+# Un motif de titre est une expression régulière ; « @page=N » désigne la figure de la page N.
 def resolve_gold(gold: list[tuple[str, str]], elements) -> set[str]:
     """Traduit les motifs en identifiants d'éléments présents dans la base."""
     uids = set()
@@ -294,6 +311,7 @@ def resolve_gold(gold: list[tuple[str, str]], elements) -> set[str]:
     return uids
 
 
+# Exécuté seul, le fichier écrit les 150 scénarios dans scenarios.jsonl (pour les relire facilement).
 if __name__ == "__main__":
     path = Path(__file__).with_name("scenarios.jsonl")
     scenarios = build()

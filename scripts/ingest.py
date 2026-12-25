@@ -2,9 +2,19 @@
 
 Usage : uv run python -m scripts.ingest [--force]
 """
+# ============================================================================================
+# RÔLE DU FICHIER : CONSTRUIRE L'INDEX DE RECHERCHE
+# Pour chaque PDF du corpus :
+#   PDF -> extraction (sections, tableaux, figures, OCR) -> fiches en base SQL + fichiers dans le stockage
+#       -> vecteurs e5 (texte) et CLIP (images) -> nouvelles collections Qdrant -> activation.
+# Appelé par start.ps1 à chaque lancement : il ne refait rien si l'index est déjà à jour (compute_version).
+# --force oblige à tout reconstruire.
+# ============================================================================================
 from __future__ import annotations
 
 import io
+
+# pickle : enregistre un objet Python tel quel dans un fichier (ici, le résultat de l'extraction, pour le cache).
 import pickle
 import sys
 import time
@@ -21,6 +31,7 @@ from medimaint.rag.retriever import passage_text
 from medimaint.storage import get_store
 
 
+# meta = fiche du document dans sources.json ; data = octets du PDF.
 def extract_cached(meta: dict, data: bytes):
     """L'OCR est l'étape la plus longue : son résultat est conservé par version de document."""
     # Nom du cache : empreinte du PDF + version de l'extraction. Un PDF modifié ou un extracteur changé = nouveau calcul.
@@ -43,8 +54,10 @@ def run(force: bool = False) -> str:
         print("Index déjà à jour :", version)
         return version
     # rows : éléments à enregistrer en base ; pictures : (uid, image) des figures à encoder avec CLIP.
+    # store = stockage de fichiers (dossier local ou MinIO).
     store, rows, pictures = get_store(), [], []
     started = time.time()
+    # Dictionnaire document -> langue (« en » ou « fr »), utilisé dans les filtres de recherche.
     languages = {d["document_id"]: d["language"] for d in sources}
     with session() as db:
         # On repart d'une base documentaire vide ; les PDF sont recopiés dans le stockage (dossier local ou MinIO).
@@ -75,6 +88,7 @@ def run(force: bool = False) -> str:
                 if e.image:
                     pictures.append((uid, e.image))
             print(f"{meta['document_id']:42} {len(elements):4} éléments", flush=True)
+        # add_all + commit : toutes les fiches d'éléments sont écrites en une seule fois.
         db.add_all(rows)
         db.commit()
 
@@ -91,6 +105,7 @@ def run(force: bool = False) -> str:
     encoders.release()
     print("Vecteurs texte calculés", flush=True)
     # Vecteurs CLIP des figures (et pages scannées) : ils permettent la recherche par image.
+    # On ouvre chaque image (octets JPEG) avec Pillow avant de la donner à CLIP.
     images = encoders.embed_images([Image.open(io.BytesIO(b)).convert("RGB") for _, b in pictures])
     # Écrit les nouvelles collections, puis bascule le pointeur : l'ancien index reste disponible pour un retour arrière.
     index.create(version, vectors.shape[1], images.shape[1])

@@ -1,3 +1,6 @@
+# Tests de l'AGENT (medimaint/agent/graph.py) à travers l'API : vérification des preuves, abstentions,
+# contrôle d'accès, mode dégradé, demandes de précision, approbation humaine des tickets, injection, quotas.
+# Le modèle est remplacé par FakeModel : chaque test programme ses réponses (model.replies[...]).
 import pytest
 
 from medimaint.llm import LLMUnavailable

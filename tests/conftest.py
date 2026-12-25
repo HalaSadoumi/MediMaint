@@ -1,4 +1,20 @@
 """Tests hors ligne : base temporaire, modèle et recherche simulés. Aucun appel réseau."""
+# ============================================================================================
+# LES TESTS AUTOMATIQUES (pytest) : COMMENT ÇA MARCHE
+#   - Lancer tous les tests : « uv run pytest » (ou « .venv\Scripts\python -m pytest -q »).
+#   - pytest trouve tout seul les fichiers tests/test_*.py et y exécute chaque fonction test_*.
+#   - « assert condition » : si la condition est fausse, le test échoue et pytest affiche pourquoi.
+#   - Une FIXTURE (@pytest.fixture) prépare quelque chose dont un test a besoin (une base vide, une API de test,
+#     un faux modèle...). Un test la demande simplement en la nommant en paramètre : def test_x(api, model): ...
+#   - monkeypatch : outil de pytest qui remplace temporairement une fonction ou une variable d'environnement,
+#     et remet tout en place après le test.
+# Ce fichier conftest.py est chargé automatiquement par pytest : ses fixtures sont disponibles dans tous les tests.
+#
+# PRINCIPE : DES TESTS RAPIDES, GRATUITS ET REPRODUCTIBLES
+# Aucun appel au vrai modèle (FakeModel), ni à Qdrant (fausse recherche), ni au réseau (faux serveurs Telegram).
+# On teste ainsi la LOGIQUE du projet (droits, approbations, vérification des preuves...) en quelques minutes.
+# La qualité réelle des réponses, elle, est mesurée à part par evaluation/run_eval.py.
+# ============================================================================================
 from __future__ import annotations
 
 import json
@@ -9,6 +25,7 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 
+# Secrets aléatoires propres aux tests, définis AVANT tout import du projet (la configuration les lira).
 os.environ.update(JWT_SECRET=secrets.token_hex(32), APPROVAL_SECRET=secrets.token_hex(32),
                   DATA_KEY=Fernet.generate_key().decode(), DEMO_PASSWORD="test-" + secrets.token_hex(4))
 
@@ -16,6 +33,8 @@ os.environ.update(JWT_SECRET=secrets.token_hex(32), APPROVAL_SECRET=secrets.toke
 # Chaque test s'exécute dans un dossier temporaire avec des secrets de test : aucun accès aux vraies données,
 # au vrai modèle ni au réseau.
 @pytest.fixture(autouse=True)
+# autouse=True : cette fixture s'applique à TOUS les tests sans qu'on ait à la demander.
+# tmp_path : dossier temporaire neuf fourni par pytest pour chaque test.
 def environment(tmp_path, monkeypatch):
     from medimaint import db, storage
     from medimaint.agent import graph
@@ -25,10 +44,12 @@ def environment(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("WARM_UP", "false")
     monkeypatch.setenv("LANGSMITH_TRACING", "false")       # les tests n'envoient jamais de trace
+    # Les caches (lru_cache) sont vidés pour que la nouvelle configuration (dossier temporaire) soit prise en compte.
     for cached in (get_settings, db._factory, storage.get_store, graph.get_graph):
         cached.cache_clear()
     from scripts.setup import seed_database
     seed_database()
+    # yield : ce qui précède s'exécute avant le test, ce qui suit après (nettoyage : fermeture des connexions).
     yield
     if graph.get_graph.cache_info().currsize:
         graph.get_graph().checkpointer.conn.close()
@@ -126,6 +147,7 @@ def direct_mcp(monkeypatch):
     return calls
 
 
+# TestClient : appelle l'API FastAPI directement en mémoire, comme un navigateur le ferait, sans démarrer de serveur.
 # Client de test de l'API, avec faux modèle, fausse recherche et MCP direct.
 @pytest.fixture
 def api(model, docs, direct_mcp):
@@ -151,6 +173,7 @@ USER_ID, CHAT_ID = 111222333, 444555666
 
 
 # Client Telegram branché sur l'API de test ; les appels à Telegram sont interceptés par un faux transport.
+# httpx.MockTransport : intercepte les requêtes HTTP et y répond avec la fonction fournie (faux serveur).
 @pytest.fixture
 def telegram(api, monkeypatch):
     from corpus.download import PHOTO_DIR

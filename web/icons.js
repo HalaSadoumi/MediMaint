@@ -1,6 +1,9 @@
 // Pictogrammes au trait (viewBox 0 0 48 48, couleur héritée). Contenu statique et fiable.
 // Tracés SVG des pictogrammes : un par type d'équipement (mêmes identifiants que le serveur), puis les icônes d'interface.
 // Ce texte est écrit dans le code (aucune donnée reçue), d'où l'usage sans risque de innerHTML plus bas.
+// SVG (« Scalable Vector Graphics ») : dessin décrit par des formes (rect, circle, path) au lieu de pixels ;
+// il reste net à toute taille. « currentColor » : le trait prend la couleur du texte autour (réglée en CSS).
+// Ces tracés sont des gabarits de chaîne écrits ici même (entre accents graves), jamais construits à partir de données reçues.
 const P = {
   oxygen_concentrator: `<rect x="12" y="6" width="24" height="34" rx="4"/><circle cx="24" cy="17" r="5"/>
     <path d="M24 14v3l2 2"/><path d="M17 28h14M17 32h14"/><circle cx="16" cy="43" r="2"/><circle cx="32" cy="43" r="2"/>

@@ -1,7 +1,33 @@
 // MediMaint AI : interface web. Aucun texte reçu n'est inséré comme HTML (textContent uniquement).
+// ============================================================================================
+// RÔLE DU FICHIER : TOUTE L'INTERFACE WEB (une « application d'une seule page », SPA)
+// Le navigateur charge index.html une seule fois ; ce script dessine ensuite chaque écran en JavaScript
+// et change de page sans recharger (navigation par l'adresse : #/assistant, #/parc, #/conversation...).
+// Pas de framework (React, Vue...) : du JavaScript standard, pour rester léger et facile à auditer.
+//
+// PLAN DU FICHIER
+//   1. outils DOM (h, put, richText, toast)        5. réponses (carte réponse, citations, bon de travail)
+//   2. appels à l'API (api, streamAsk)             6. tiroir des sources (extrait, figure, page du PDF)
+//   3. connexion et squelette (menu, routage)      7. page Conversation avec Maïa (voix, historique)
+//   4. page Assistant (question, photo, dictée)    8. pages Parc, Bibliothèque, Journal, Supervision
+//
+// NOTIONS DE JAVASCRIPT UTILISÉES
+//   - « const » / « let » : variable non réassignable / réassignable.
+//   - Fonctions fléchées : (x) => x * 2  équivaut à  function (x) { return x * 2; }
+//   - async / await : attendre une opération longue (appel réseau) sans bloquer la page.
+//   - Le DOM (Document Object Model) : la page vue comme un arbre d'éléments que le script crée et modifie.
+//   - « ?. » (chaînage optionnel) : obj?.f() n'appelle f que si obj existe. « ||= » : affecte si la valeur est vide.
+//   - `texte ${variable}` : gabarit de chaîne (le contenu de ${...} est inséré).
+//
+// SÉCURITÉ CÔTÉ NAVIGATEUR
+// Tout texte venant du serveur (réponse du modèle, document) est inséré avec textContent, jamais innerHTML :
+// même si un document contenait du code HTML/JavaScript malveillant, il serait affiché comme du texte (anti-XSS).
+// ============================================================================================
+// import : récupère des fonctions d'autres fichiers du dossier web/ (modules JavaScript standard).
 import { icon, TYPE_NAMES } from "./icons.js";
 import { Avatar, canRecord, canSpeak, Recorder, speak, spokenText, stopSpeaking } from "./voice.js";
 
+// L'élément <div id="root"> d'index.html : tout l'affichage est construit à l'intérieur.
 const root = document.getElementById("root");
 // État global de l'application. Le jeton est gardé dans sessionStorage : il disparaît à la fermeture de l'onglet.
 const state = { token: sessionStorage.getItem("mm-token"), user: null, equipment: [], documents: {}, chat: [] };
@@ -29,6 +55,7 @@ const EXAMPLES = [
 // ------------------------------------------------------------------------ outils DOM
 // Crée un élément HTML. Le texte passe toujours par textContent ou createTextNode, jamais par innerHTML :
 // un contenu reçu (réponse du modèle, document) ne peut donc pas exécuter de script.
+// Exemple : h("button", { class: "btn", onclick: f }, "Envoyer") crée <button class="btn">Envoyer</button> qui appelle f au clic.
 function h(tag, props = {}, ...children) {
   // Parcourt les propriétés : « class » et « text » sont traitées à part, « onXxx » devient un écouteur d'événement,
   // le reste devient un attribut HTML. Les valeurs nulles ou fausses sont ignorées (attribut absent).
@@ -48,6 +75,7 @@ function h(tag, props = {}, ...children) {
   return node;
 }
 
+// Remplace tout le contenu d'un élément par de nouveaux enfants.
 function put(node, ...children) {
   // replaceChildren natif sans tableaux imbriqués ni valeurs nulles.
   node.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
@@ -92,6 +120,7 @@ function pulse(busy) { document.body.classList.toggle("busy", busy); }
 
 // ------------------------------------------------------------------------------ API
 // Appel à l'API avec le jeton de session ; transforme les erreurs HTTP en messages lisibles.
+// fetch : fonction du navigateur qui envoie une requête HTTP et renvoie une « promesse » de réponse.
 async function api(path, { method = "GET", body, form, raw } = {}) {
   // Le jeton de session accompagne chaque appel ; JSON pour les corps d'objets, FormData pour les fichiers.
   const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
@@ -120,6 +149,7 @@ async function imageURL(path) {
 }
 
 // Lit le flux Server-Sent Events de /ask/stream et produit un objet par événement « data: {...} ».
+// « async function* » : générateur asynchrone ; « for await (const e of streamAsk(form)) » reçoit les événements un par un.
 async function* streamAsk(form) {
   const response = await api("/ask/stream", { method: "POST", form, raw: true });
   // Lecture du flux morceau par morceau ; buffer garde la fin d'un événement coupé entre deux morceaux.
@@ -227,6 +257,7 @@ async function boot() {
     return renderLogin();
   }
   // Page par défaut : l'Assistant.
+  // location.hash : la partie de l'adresse après « # » ; la changer ne recharge pas la page.
   if (!location.hash) location.hash = "#/assistant";
   route();
 }
@@ -282,6 +313,7 @@ function route() {
   put(root, shell(page, content));
   PAGES[page][2](content);
 }
+// Chaque changement d'adresse (clic sur un lien du menu, bouton Précédent) redessine la page voulue.
 window.addEventListener("hashchange", route);
 
 // --------------------------------------------------------------- choix d'équipement
@@ -311,6 +343,7 @@ function equipmentPicker(current, onPick) {
 
 // ------------------------------------------------------------------------ assistant
 // Page Assistant : fil de questions-réponses et zone de saisie (texte, photo, équipement).
+// « page » est l'élément vide préparé par route() ; la fonction le remplit.
 function pageAssistant(page) {
   // Équipement choisi et photo jointe pour la prochaine question.
   let equipmentId = null, photo = null;
@@ -385,6 +418,7 @@ function pageAssistant(page) {
     // L'échange est gardé dans state.chat : revenir sur la page Assistant réaffiche la conversation.
     const item = { question, equipmentId, photoURL: photo ? URL.createObjectURL(photo) : null, result: null };
     state.chat.push(item);
+    // FormData : formulaire « multipart » (texte + fichiers), le format attendu par /ask/stream pour joindre une photo.
     const form = new FormData();
     form.append("question", question);
     if (equipmentId) form.append("equipment_id", equipmentId);
@@ -541,6 +575,8 @@ function incidents(history) {
 
 // Bon de travail. Si le texte est modifié, « Approuver » est bloqué jusqu'à l'enregistrement de la nouvelle
 // version : on n'approuve jamais un autre texte que celui affiché.
+// POURQUOI CETTE PRUDENCE ? L'approbation est liée à l'empreinte SHA-256 du texte exact (voir medimaint/security.py) :
+// si le texte affiché change, l'ancienne empreinte ne correspond plus et le serveur refuserait de toute façon.
 function workOrder(result, card) {
   // Ticket déjà créé : on affiche le bon scellé avec le tampon « Approuvé ».
   const done = result.ticket && ["created", "already_created"].includes(result.ticket.status);
@@ -594,6 +630,7 @@ function workOrder(result, card) {
 
 // ------------------------------------------------------------------ tiroir source
 // Tiroir des sources : extrait exact, figure éventuelle et rendu de la vraie page du PDF.
+// <dialog> : fenêtre native du navigateur ; showModal() l'affiche par-dessus la page.
 async function openSource(c) {
   const drawer = h("dialog", { class: "drawer" });
   const close = () => drawer.close();
@@ -640,12 +677,21 @@ const NARRATION = {
 
 // Page Conversation : on parle à Maïa, elle répond à voix haute. Les réponses restent affichées en dessous,
 // avec leurs sources cliquables et, s'il y a lieu, le bon de travail à approuver à l'écran.
+// DÉROULEMENT D'UN TOUR DE CONVERSATION
+//   clic micro -> listen() : enregistrement jusqu'au silence (Recorder, voice.js)
+//   -> transcribe() : envoi de l'audio à /voice/transcribe (Whisper chez Groq) -> texte
+//   -> ask() : même traitement que l'Assistant (/ask/stream, avec channel=conversation)
+//   -> answerAloud() : Maïa lit la réponse (speechSynthesis du navigateur), l'avatar s'anime
+//   -> en mode « mains libres », l'écoute reprend automatiquement.
+// L'utilisateur peut interrompre Maïa à tout moment : bouton « Arrêter Maïa », touche Échap, ou clic sur l'avatar.
 function pageConversation(page) {
   // Préférences gardées le temps de la session (changer de page ne les perd pas).
+  // state.voice garde les préférences et les échanges de la page pendant toute la session.
   const v = state.voice ||= { items: [], handsFree: false, speakOn: canSpeak, equipmentId: null, greeted: false, tab: "live" };
   const avatar = new Avatar();
   const status = h("p", { class: "voice-status", "aria-live": "polite" });
   const say = (message) => { status.textContent = message; };
+  // alive passe à false quand on quitte la page : les traitements en cours ne touchent plus l'écran.
   let recorder = null, busy = false, alive = true;
 
   // ---- Parole de Maïa, avec le bouton « Arrêter » visible tant qu'elle parle.
@@ -733,6 +779,7 @@ function pageConversation(page) {
         put(history, h("p", { class: "voice-empty", text: "Aucun échange avec Maïa pour l'instant." }));
         return;
       }
+      // Map : dictionnaire qui conserve l'ordre d'insertion (ici, du jour le plus récent au plus ancien).
       const days = new Map();          // « lundi 21 décembre » -> lignes de ce jour
       for (const row of rows) {
         let day = new Date(row.created_at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -892,6 +939,7 @@ function pageConversation(page) {
 }
 
 // Page Parc : équipements autorisés ; un clic affiche tickets ouverts et incidents (via le serveur MCP).
+// Promise.all (plus bas) lance plusieurs appels en même temps et attend qu'ils soient tous terminés.
 function pagePark(page) {
   const detail = h("aside", { class: "detail card paper" }, h("p", { class: "fine", text: "Choisissez un appareil pour voir ses tickets et les incidents comparables." }));
   const show = async (e, button) => {
@@ -1020,6 +1068,7 @@ async function pageSupervision(page) {
 
 // ------------------------------------------------------------------------ démarrage
 // Respecte le réglage « réduire les animations » du système.
+// matchMedia : lit une préférence du système (ici, l'option d'accessibilité « réduire les animations »).
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) document.body.classList.add("calm");
 // Démarrage : session existante -> application ; sinon écran de connexion.
 if (state.token) boot(); else renderLogin();

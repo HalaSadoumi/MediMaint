@@ -1,3 +1,7 @@
+# Tests de SÉCURITÉ : jetons (falsification, expiration), approbation liée à l'auteur et au contenu, chiffrement,
+# traversée de chemin, verrouillage de connexion, filtrage des documents, nettoyage des photos (EXIF),
+# détection des demandes risquées, en-têtes de sécurité, traçage LangSmith désactivé par défaut.
+# @pytest.mark.parametrize (plus bas) exécute le même test avec plusieurs valeurs d'entrée.
 import io
 
 import pytest

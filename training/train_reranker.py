@@ -4,6 +4,25 @@ Usage : uv run python -m training.train_reranker [--epochs 3]   (API arrêtée)
 Le modèle adapté n'est activé que s'il dépasse le reranker d'origine sur la VALIDATION.
 Le test (types d'équipement jamais vus) ne sert qu'au rapport.
 """
+# ============================================================================================
+# LE FINE-TUNING EN BREF
+# « Fine-tuner » = reprendre un modèle déjà entraîné (ici le reranker multilingue mmarco-mMiniLMv2, entraîné sur
+# des millions de paires question/passage du web) et continuer son entraînement sur NOS données (maintenance
+# biomédicale), pour qu'il s'adapte à notre vocabulaire et à nos pièges.
+#
+# POURQUOI LE RERANKER ET PAS LE LLM ?
+#   - Le LLM (27 à 120 milliards de paramètres) est hébergé chez Groq, qui ne permet pas de l'entraîner,
+#     et serait impossible à entraîner sur un PC sans carte graphique.
+#   - Le reranker est petit (~120 millions de paramètres) : entraînable sur le processeur en quelques dizaines de minutes.
+#   - Dans un RAG, la qualité des passages trouvés conditionne tout : améliorer le classement améliore les réponses.
+#
+# DÉROULEMENT
+#   1. Mesures de référence (validation et test) : sans reranker, puis avec le reranker d'origine.
+#   2. Entraînement sur les triplets « train » pendant quelques époques ; mesure sur la validation après chacune.
+#   3. On garde la meilleure époque, SEULEMENT si elle bat le reranker d'origine sur la validation.
+#   4. Mesure finale sur le test, sauvegarde datée (models/reranker-AAAAMMJJ-HHMM), bascule du pointeur
+#      models/reranker_active.json, rapport evaluation/reranker_report.json et suivi dans MLflow.
+# ============================================================================================
 from __future__ import annotations
 
 import argparse
@@ -12,10 +31,14 @@ import random
 import time
 from pathlib import Path
 
+# torch (PyTorch) : bibliothèque de réseaux de neurones (calculs, gradients, optimiseurs).
 import torch
 from sqlalchemy import select
+
+# transformers (HuggingFace) : chargement du modèle pré-entraîné et de son « tokenizer » (découpe du texte en tokens).
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+# summarize : calcule Recall@5, nDCG@5 et MRR@10 (voir evaluation/metrics.py).
 from evaluation.metrics import summarize
 from medimaint.config import ROOT, get_settings
 from medimaint.db import Element, session
@@ -43,6 +66,7 @@ def score(model, tok, query: str, passages: list[str]) -> list[float]:
 def build_pools(triplets: list[dict], elements: dict[str, Element]) -> list[dict]:
     """Candidats fixes (20 premiers de l'index texte), identiques pour les trois systèmes."""
     # Regroupe les triplets d'une même question : toutes leurs bonnes réponses forment l'ensemble « gold ».
+    # Un « pool » = une question + ses bonnes réponses (« gold ») + ses 20 candidats.
     pools: dict[tuple, dict] = {}
     for t in triplets:
         # Question qui nomme l'équipement : recherche sans filtre de type ; sinon, filtrée par type (comme en production).
@@ -77,6 +101,7 @@ def main() -> None:
     # Options en ligne de commande : nombre d'époques (passages complets sur les données) et taux d'apprentissage.
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=3)
+    # lr (« learning rate », taux d'apprentissage) : taille des pas de correction ; 3e-5 = 0,00003 (petit, car on affine).
     parser.add_argument("--lr", type=float, default=3e-5)
     args = parser.parse_args()
     s = get_settings()
@@ -96,6 +121,7 @@ def main() -> None:
     s.models_dir.mkdir(parents=True, exist_ok=True)
     # Modèle de départ : le reranker multilingue d'origine, chargé en float32 (calcul précis et rapide sur ce CPU).
     tok = AutoTokenizer.from_pretrained(s.reranker_base)
+    # AutoModelForSequenceClassification : le modèle lit une paire de textes et produit un score.
     model = AutoModelForSequenceClassification.from_pretrained(s.reranker_base, dtype=torch.float32)
     model.eval()
     # Mesures de référence avant entraînement : sans reranker, puis avec le reranker d'origine.
@@ -107,6 +133,8 @@ def main() -> None:
         print(name, report[name], flush=True)
 
     # Vocabulaire et 6 premières couches gelés : moins de mémoire, moins de surapprentissage.
+    # « Geler » une couche = ne pas modifier ses paramètres. Les premières couches captent la langue en général
+    # (utile tel quel) ; on n'adapte que les dernières, plus spécialisées.
     layers = model.base_model.encoder.layer
     for module in (model.base_model.embeddings, *layers[:6]):
         for parameter in module.parameters():
@@ -114,6 +142,7 @@ def main() -> None:
     # Seuls les paramètres non gelés (les 6 dernières couches et la tête de classement) sont entraînés.
     params = [p for p in model.parameters() if p.requires_grad]
     # AdamW avec décroissance des poids ; le taux d'apprentissage baisse linéairement jusqu'à 10 % en fin d'entraînement.
+    # AdamW : algorithme d'optimisation standard ; weight_decay : petite pénalité qui limite le surapprentissage.
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
     # Lots de 8 triplets ; steps = nombre total de mises à jour, pour faire décroître le taux d'apprentissage.
     size, steps = 8, args.epochs * (len(split["train"]) // 8)
@@ -183,6 +212,8 @@ def main() -> None:
 
 
 # Enregistre paramètres, métriques et rapport complet dans MLflow (base locale mlflow.db).
+# MLflow : outil de suivi d'expériences. Chaque entraînement y est enregistré (paramètres, mesures, rapport) :
+# on peut comparer les essais dans l'interface « mlflow ui ».
 def log_mlflow(report: dict) -> None:
     import mlflow
     mlflow.set_tracking_uri(f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
@@ -191,6 +222,7 @@ def log_mlflow(report: dict) -> None:
         mlflow.log_params({k: report[k] for k in ("base_model", "epochs", "lr", "index")} | report["triplets"])
         for name in ("validation", "test"):
             for system, values in report[name].items():
+                # MLflow n'accepte pas « @ » dans les noms de mesures : « ndcg@5 » devient « ndcg_at_5 ».
                 mlflow.log_metrics({f"{name}_{system}_{k.replace('@', '_at_')}": v for k, v in values.items()})
         mlflow.log_dict(report, "report.json")
 

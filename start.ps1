@@ -1,5 +1,8 @@
 # Demarre MediMaint AI en local (MCP + API, qui sert aussi l'interface web). Ctrl+C arrete les trois services.
 # (Commentaires sans accents : Windows PowerShell 5.1 lit ce fichier dans l'encodage ANSI.)
+# Utilisation, depuis le dossier MediMaint_AI :  .\start.ps1           (API + MCP + interface web)
+#                                              .\start.ps1 -Telegram  (+ bot Telegram)
+# Ouvre ensuite http://127.0.0.1:8010 dans le navigateur. Premier lancement : installation complete (long).
 param([switch]$Telegram)     # -Telegram : demarre aussi le bot Telegram
 # Toute erreur arrete le script au lieu de continuer silencieusement.
 $ErrorActionPreference = "Stop"
@@ -28,6 +31,7 @@ $processes = @()
 try {
     # Chaque service tourne dans son propre processus, dans cette meme fenetre.
     foreach ($arguments in $services) {
+        # Start-Process -PassThru renvoie l'objet processus (garde pour pouvoir l'arreter a la fin).
         $processes += Start-Process $py -ArgumentList $arguments -PassThru -NoNewWindow
     }
     Write-Host "Interface : http://127.0.0.1:8010   Documentation de l'API : http://127.0.0.1:8010/docs"

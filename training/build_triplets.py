@@ -8,9 +8,29 @@ Séparation par type d'équipement : aucun document n'est partagé entre entraî
 
 Usage : uv run python -m training.build_triplets   (API arrêtée)
 """
+# ============================================================================================
+# POURQUOI DES « TRIPLETS » ?
+# Pour apprendre au reranker à mieux classer, on lui montre des exemples (question, BON passage, MAUVAIS passage)
+# et on l'entraîne à donner un meilleur score au bon qu'au mauvais. C'est l'« apprentissage par paires ».
+# Le plus instructif est un « négatif difficile » : un passage qui RESSEMBLE à la bonne réponse mais n'en est pas
+# une (ex. « absence de débit » sur un aspirateur alors que la question porte sur un concentrateur).
+#
+# D'OÙ VIENNENT LES QUESTIONS ? (pas de données inventées)
+# Les titres de section des manuels sont de vraies descriptions de pannes (« No flow », « Alarm sounds »...).
+# Chaque titre, et ses traductions françaises (corpus/titres_fr.json), devient une question ; la section
+# qui suit ce titre est la bonne réponse. Aucune question n'a été rédigée à la main pour l'entraînement.
+#
+# TROIS ENSEMBLES SÉPARÉS
+#   - train      : sert à entraîner ;
+#   - validation : sert à choisir la meilleure époque et à décider si on active le modèle ;
+#   - test       : jamais utilisé pour décider, seulement pour mesurer honnêtement à la fin.
+# La séparation se fait par TYPE d'appareil : le test porte sur des appareils que le modèle n'a jamais vus.
+# ============================================================================================
 from __future__ import annotations
 
 import json
+
+# random : tirages aléatoires (choix d'un gabarit, d'un négatif) ; Counter : comptage d'occurrences.
 import random
 from collections import Counter
 from pathlib import Path
@@ -37,6 +57,7 @@ TEMPLATES = ("{t}, {e}", "{e} : {t}", "{t} ({e}) ?")
 
 # Ensemble (train, validation ou test) auquel appartient un type d'équipement.
 def split_of(equipment_type: str) -> str:
+    # next(générateur, "train") : premier ensemble qui contient ce type, sinon « train » par défaut.
     return next((name for name, types in SPLITS.items() if equipment_type in types), "train")
 
 
@@ -44,6 +65,7 @@ def main() -> None:
     # Graine fixe : les mêmes triplets sont produits à chaque exécution (résultats reproductibles).
     rng = random.Random(7)
     french = json.loads((ROOT / "corpus" / "titres_fr.json").read_text(encoding="utf-8"))
+    # meaning : titre anglais -> sa première traduction ; deux titres de même traduction sont considérés synonymes.
     meaning = {title: variants[0] for title, variants in french.items()}       # titres anglais synonymes
     with session() as db:
         # Sections des modules et des aide-mémoire seulement : ce sont les seuls documents à titres de section exploitables.
@@ -72,6 +94,7 @@ def main() -> None:
             if not named:
                 query = strip_equipment(query, e.equipment_type) if language == "fr" else title
             # Négatifs difficiles : passages proches selon l'index, mais qui ne répondent pas à la question.
+            # On interroge l'index (le même que l'application) pour trouver les passages les plus proches de la question.
             hits = index.search("text", encoders.embed_query(query), ALL_GROUPS,
                                 None if named else e.equipment_type, None, 40, figure=False)
             # same : même symptôme sur un autre appareil ; other : autre passage proche. Les bonnes réponses sont écartées.

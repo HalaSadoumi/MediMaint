@@ -26,6 +26,7 @@
 - **Traçage LangSmith** : facultatif. Activé, il envoie questions, extraits, réponses et photos à LangSmith ; `LANGSMITH_HIDE_CONTENT=true` limite l'envoi à la structure et aux durées.
 - **Telegram** : les messages transitent par les serveurs de Telegram (pas de chiffrement de bout en bout pour les bots) ; la modification d'un ticket n'est possible que dans l'interface web.
 - **Voix** : l'audio est transcrit par Groq (Whisper) sans être conservé ; la réponse est lue par les voix du navigateur. Un ticket ne s'approuve jamais à la voix. Dans un lieu bruyant, préférer le clavier.
+- **Déploiement Docker** : testé de bout en bout sur le PC de 8 Go (PostgreSQL, Qdrant serveur, MinIO, MCP, API). La pile occupe environ 2,3 Go dans la machine virtuelle de Docker, ce qui sature la mémoire du PC : la première question après le démarrage est lente (jusqu'à 100 s, réponse alors en mode dégradé), les suivantes répondent en 15 à 35 s. 12 Go ou plus sont conseillés. L'image MinIO utilisée est une version archivée (Bitnami), MinIO ne publiant plus ses images sur Docker Hub. Le mode local (`start.ps1`) est le mode de travail habituel du projet.
 - **Évaluation** : questions annotées par une seule source, à faire relire par un technicien biomédical. La stratégie de recherche a été mise au point sur ces mêmes questions, donc les scores de recherche sont optimistes.
 
 ## Conditions d'utilisation

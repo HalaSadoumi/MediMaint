@@ -66,7 +66,7 @@ Web / Telegram -> FastAPI    (JWT, RBAC, quotas) -> LangGraph
 | `corpus/`, `training/`, `evaluation/` | sources, adaptation du reranker, 150 scénarios |
 | `medimaint/voice.py`, `web/voice.js` | conversation vocale avec l'avatar Maïa ([fonctionnement](docs/8_voix_avatar.md)) |
 | `medimaint/telegram.py` | client Telegram facultatif, sans port ouvert ([mise en route](docs/5_telegram.md)) |
-| `docs/` | cadrage, fiche de limites, scénario de soutenance, Telegram, [MCP Inspector](docs/6_mcp_inspector.md), [LangSmith](docs/7_langsmith.md), [voix et avatar](docs/8_voix_avatar.md) |
+| `docs/` | cadrage, fiche de limites, scénario de soutenance, Telegram, [MCP Inspector](docs/6_mcp_inspector.md), [LangSmith](docs/7_langsmith.md), [voix et avatar](docs/8_voix_avatar.md), et le **[guide complet](docs/9_guide_complet.md)** (concepts, choix, rôle de chaque fichier, commandes) |
 
 ## Évaluer et adapter
 
@@ -89,7 +89,7 @@ Les résultats mesurés sont dans [evaluation/RAPPORT.md](evaluation/RAPPORT.md)
 
 ## Déploiement complet
 
-`docker compose up --build` démarre PostgreSQL, MinIO, Qdrant, le serveur MCP, l'API et l'interface. Prévoir au moins 12 Go de RAM ; sur un PC de 8 Go, utiliser `start.ps1`. Options : `--profile mlops` (MLflow) et `--profile telegram`.
+`docker compose up --build` démarre PostgreSQL, MinIO, Qdrant serveur, le serveur MCP, l'API et l'interface (http://127.0.0.1:8010). Testé de bout en bout sur le PC de 8 Go du projet : la pile occupe environ 2,3 Go dans la machine virtuelle de Docker, dont 1,85 Go pour l'API et ses modèles ; la première question après le démarrage est lente, car la mémoire du PC est saturée. Au quotidien sur 8 Go, `start.ps1` reste plus léger ; 12 Go ou plus sont conseillés pour Docker. Options : `--profile mlops` (MLflow) et `--profile telegram`.
 
 ## Problèmes fréquents
 

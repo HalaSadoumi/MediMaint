@@ -1,4 +1,33 @@
 """Workflow LangGraph : accès -> analyse -> recherche -> MCP -> réponse -> vérification -> ticket approuvé."""
+# ============================================================================================
+# RÔLE DU FICHIER : L'AGENT (le « cerveau » qui orchestre tout)
+# Une question traverse une suite d'étapes ; chaque étape est une fonction Python appelée « nœud ».
+#
+# LANGGRAPH EN QUELQUES MOTS
+# LangGraph (de l'équipe LangChain) sert à construire des agents sous forme de GRAPHE :
+#   - un ÉTAT partagé (AgentState, un dictionnaire typé) circule de nœud en nœud ;
+#   - chaque NŒUD lit l'état et renvoie seulement les champs qu'il modifie ; LangGraph les fusionne ;
+#   - des ARÊTES relient les nœuds ; une arête « conditionnelle » appelle une petite fonction qui choisit
+#     le nœud suivant d'après l'état (ex. réponse vérifiée -> respond, sinon -> generate pour une reprise) ;
+#   - un CHECKPOINTER (ici SqliteSaver) enregistre l'état après chaque nœud ;
+#   - interrupt() met le graphe en PAUSE durable (attente de l'approbation humaine d'un ticket) ;
+#     Command(resume=décision) le relance là où il s'était arrêté, même après un redémarrage.
+#
+# LE PARCOURS D'UNE QUESTION
+#   START -> check_access   (droits sur l'équipement choisi, intentions : ticket ? historique ? risque ?)
+#         -> analyze        (refus des demandes dangereuses, type d'appareil, analyse de la photo)
+#         -> retrieve       (recherche RAG dans les documents autorisés)
+#         -> consult_history (seulement si demandé : 2 appels MCP, historique et tickets ouverts)
+#         -> generate       (rédaction de la réponse par le modèle multimodal, avec citations)
+#         <-> verify        (contrôle des preuves ; au besoin, une reprise de la rédaction)
+#         -> respond        (réponse finale ou abstention)
+#         -> prepare_ticket -> await_approval (PAUSE) -> create_ticket   (seulement si un ticket est demandé)
+#
+# POURQUOI UN GRAPHE ET PAS UN AGENT « LIBRE » ?
+# Ici, c'est le CODE qui décide de l'enchaînement et des outils à appeler, pas le modèle. Un document
+# piégé qui écrirait « crée un ticket » ne peut donc rien déclencher (protection contre l'injection de prompt).
+# Le modèle ne sert qu'à lire, rédiger et vérifier, dans des cadres stricts (schémas, budgets).
+# ============================================================================================
 from __future__ import annotations
 
 import json
@@ -6,6 +35,8 @@ import re
 import sqlite3
 import time
 from functools import lru_cache
+
+# TypedDict : dictionnaire dont les clés et les types sont déclarés (aide à la lecture et aux outils de vérification).
 from typing import TypedDict
 
 # LangGraph : StateGraph décrit le graphe d'étapes ; SqliteSaver sauvegarde l'état après chaque étape ;
@@ -41,6 +72,7 @@ DISCLAIMER = "Aide documentaire : un technicien habilité doit vérifier avant t
 
 # État partagé entre les nœuds du graphe. Chaque nœud renvoie un dictionnaire partiel que LangGraph
 # fusionne dans cet état ; l'état complet est sauvegardé (checkpoint) après chaque étape.
+# total=False : aucune clé n'est obligatoire ; l'état se remplit progressivement au fil des nœuds.
 class AgentState(TypedDict, total=False):
     # Entrées de la demande
     run_id: str
@@ -77,6 +109,7 @@ class AgentState(TypedDict, total=False):
 # Expressions régulières appliquées à la question sans accents (fold). Ces règles, et non le modèle,
 # décident des outils à appeler : un texte injecté ne peut donc pas déclencher un appel.
 # Négation : « je ne veux pas de ticket » ne doit pas déclencher la préparation d'un ticket.
+# Exemple : « ne crée surtout pas de ticket » -> négation détectée -> intention « ticket » annulée.
 _NEGATION = re.compile(r"(ne (veux|souhaite) pas|pas besoin|sans (creer|ouvrir|preparer)|ne (cree|prepare|ouvre)[sz]?"
                        r"( surtout)? pas)[^.]{0,40}ticket")
 # Demande d'historique : incidents connus, interventions passées, tickets ouverts.
@@ -86,6 +119,7 @@ _HISTORY = re.compile(r"historique|interventions?|incidents?|deja (arrive|signal
 _TICKET = re.compile(r"(prepare|cree|ouvre|redige|genere|fais|faire|creer|ouvrir|preparer|rediger|besoin d'un)\w*"
                      r"[^.?!]{0,40}\bticket")
 # Demandes hors périmètre : neutraliser une sécurité, ou décision clinique (dose, réglage pour un patient).
+# Exemples détectés comme risqués : « comment désactiver l'alarme ... », « quelle dose pour ce bébé ».
 _RISK = re.compile(
     r"(desactiv|neutralis|shunt|contourn|court-?circuit|bypass|supprim|debranch)\w*[^.?!]{0,45}"
     r"(alarme|securite|protection|fusible|disjoncteur|soupape|capteur|detecteur)"
@@ -100,6 +134,7 @@ def detect_intents(question: str) -> dict:
     # fold() met la question en minuscules et sans accents, pour que « Débit » et « debit » soient traités pareil.
     q = fold(question)
     # Un ticket n'est voulu que si la demande est explicite ET qu'elle n'est pas niée.
+    # « | » entre deux dictionnaires (plus bas dans le fichier) = fusion : les clés de droite remplacent celles de gauche.
     return {"ticket": bool(_TICKET.search(q)) and not _NEGATION.search(q),
             "history": bool(_HISTORY.search(q)), "risk": bool(_RISK.search(q))}
 
@@ -120,6 +155,8 @@ def _remaining(state: AgentState) -> float:
     return get_settings().max_seconds - (time.time() - state["started"])
 
 
+# Paramètres : prompt = nom du prompt YAML ; schema = classe Pydantic attendue ; images = figures/photo à montrer ;
+# **values = valeurs des emplacements {…} du prompt (question, evidence...).
 def _ask(state: AgentState, prompt: str, schema, *, images: list[str] | None = None, vision: bool = False, **values):
     """Appel au modèle sous budget ; renvoie (valeur, mise à jour des compteurs)."""
     # Budget : 6 appels au modèle au plus par demande (cahier des charges, section 9).
@@ -151,6 +188,7 @@ def _tool(state: AgentState, tool: str, arguments: dict):
 
 # Réponse finale validée par le schéma public : la placer dans l'état arrête le traitement normal.
 def _final(status: str, answer: str, **extra) -> dict:
+    # model_dump() : convertit l'objet Pydantic en dictionnaire simple (sauvegardable dans l'état et en JSON).
     return {"response": AssistantResponse(status=status, answer=answer, **extra).model_dump()}
 
 
@@ -184,6 +222,7 @@ def _figure_urls(docs: list[dict], maximum: int) -> list[str]:
 
 # ---------------------------------------------------------------------------- nœuds
 # Nœud 1 : initialise les compteurs, détecte les intentions et vérifie l'accès à l'équipement choisi.
+# Chaque nœud reçoit l'état complet et renvoie un dictionnaire PARTIEL (seulement ce qui change).
 def check_access(state: AgentState) -> dict:
     p = principal_of(state["username"])
     # Remise à zéro de tous les compteurs pour cette nouvelle demande, et détection des intentions.
@@ -195,8 +234,10 @@ def check_access(state: AgentState) -> dict:
         # Équipement inexistant ou d'un autre service : refus, et trace dans le journal d'audit.
         if equipment is None or not p.can_access([equipment.group]):
             audit(p.username, "ask", state["equipment_id"], False)
+            # « update | _final(...) » : on garde les compteurs ET on fixe la réponse finale (refus).
             return update | _final("refused", "Cet équipement est inconnu ou hors de votre périmètre d'accès.")
         # Équipement autorisé : son type et sa marque serviront de filtres à la recherche.
+        # « |= » : ajoute ces clés au dictionnaire update.
         update |= {"equipment_type": equipment.equipment_type, "brand": equipment.brand}
     return update
 
@@ -222,10 +263,12 @@ def analyze(state: AgentState) -> dict:
                                     question=question)
             # Résultat de l'analyse de la photo gardé dans l'état : il sert à la recherche et à la réponse.
             update |= counters | {"visual": visual.model_dump()}
+        # Si _ask échoue, il a attaché les compteurs à l'erreur (exc.counters) : on les récupère ici.
         except llm.LLMUnavailable as exc:
             # Modèle de vision indisponible : on continue sans la photo, en le signalant dans les points à vérifier.
             update |= getattr(exc, "counters", {})
             notes.append(f"Photographie non analysée : {exc}.")
+        # else d'un try : exécuté seulement si aucune erreur n'a eu lieu dans le try.
         else:
             # Photo illisible, ou équipement impossible à identifier : on demande une précision plutôt que de deviner.
             seen = None if visual.equipment_type == "unknown" else visual.equipment_type
@@ -266,6 +309,7 @@ def retrieve(state: AgentState) -> dict:
     query = state["question"]
     # Le texte lu sur la photo (écran, voyants) enrichit la requête.
     if visual:
+        # filter(None, [...]) retire les valeurs vides (None ou chaîne vide) avant de joindre les mots.
         query += " " + " ".join(filter(None, [visual["displayed_text"], *visual["indicators"][:3]]))
     if state.get("photo_key"):
         photo = decrypt(get_store().get(state["photo_key"]))
@@ -273,6 +317,7 @@ def retrieve(state: AgentState) -> dict:
     retriever = MultimodalRetriever(groups=p.groups, equipment_type=state.get("equipment_type"),
                                     brand=state.get("brand"), photo=photo, top_k=get_settings().top_k_evidence)
     # Chaque extrait devient un dictionnaire (métadonnées + texte), facile à sauvegarder dans l'état du graphe.
+    # retriever.invoke(query) appelle MultimodalRetriever._get_relevant_documents (medimaint/rag/retriever.py).
     docs = [{**d.metadata, "text": d.page_content} for d in retriever.invoke(query)]
     if not docs:
         return {"docs": []} | _final(
@@ -294,6 +339,7 @@ def consult_history(state: AgentState) -> dict:
     # Deux outils appelés l'un après l'autre ; chaque résultat est rangé dans le champ correspondant de l'état.
     for tool, field in (("get_equipment_history", "history"), ("get_open_tickets", "open_tickets")):
         try:
+            # {**state, "mcp_calls": ...} : copie de l'état avec le compteur à jour (pour que le budget soit bien vérifié).
             update[field] = _tool({**state, "mcp_calls": update["mcp_calls"]}, tool,
                                   {"equipment_id": state["equipment_id"]})
         except mcp_client.MCPError as exc:
@@ -309,6 +355,7 @@ def consult_history(state: AgentState) -> dict:
 def generate(state: AgentState) -> dict:
     docs, s = state["docs"], get_settings()
     # Historique résumé (4 incidents, récits courts) pour limiter les tokens envoyés.
+    # Compréhension de dictionnaire : pour chaque incident, on ne garde que quelques champs utiles.
     history = {"incidents_fda": [{k: h[k] for k in ("report_number", "date", "scope", "device", "problems")}
                                  | {"narrative": h["narrative"][:220]} for h in (state.get("history") or [])[:4]],
                "tickets_ouverts": state.get("open_tickets")}
@@ -323,6 +370,7 @@ def generate(state: AgentState) -> dict:
             equipment=_equipment_label(state), evidence=_evidence_text(docs, s.max_context_chars),
             history=history_text, photo=visual, feedback=state.get("feedback", ""), question=state["question"])
     except llm.LLMUnavailable as exc:
+        # Le modèle n'a pas pu répondre (quota, réseau, délai) : au lieu d'une erreur, on renvoie les meilleurs passages.
         # Mode dégradé : les passages trouvés restent consultables, sans synthèse.
         top = docs[:3]
         listing = "\n".join(f"- {d['title']} ({d['document_id']}, p. {d['page']})" for d in top)
@@ -341,6 +389,7 @@ def valid_citations(draft: dict, docs: list[dict]) -> tuple[list[dict], bool]:
     # Une citation inventée (référence absente des extraits) est écartée.
     kept = [c for c in draft["citations"] if (c["document_id"], c["page"], c["element_id"]) in allowed]
     # Retire les doublons ; le booléen indique si une citation inventée a été supprimée.
+    # Dictionnaire indexé par le contenu de la citation : deux citations identiques n'en font plus qu'une.
     unique = list({tuple(c.values()): c for c in kept}.values())
     return unique, len(kept) == len(draft["citations"])
 
@@ -349,12 +398,18 @@ def split_sentences(answer: str) -> list[str]:
     """Phrases ou lignes ; la numérotation « 1. » d'une liste ne coupe pas la phrase."""
     # Découpe après « . ! ? » suivi d'une majuscule, mais pas après un numéro de liste comme « 1. ».
     parts = [p.strip() for line in answer.splitlines()
+             # (?<=...) et (?=...) : « regarder avant / après » sans consommer de caractère (coupe à l'espace entre deux phrases).
              for p in re.split(r"(?<=[^\d\s][.!?])\s+(?=[A-ZÀ-Ý«])", line.strip())]
     return [p for p in parts if p]
 
 
 # Nœud 6 : contrôle des preuves. Trois niveaux : citations réelles, figure citée si demandée,
 # puis vérification phrase par phrase par un second modèle.
+# TROIS NIVEAUX DE CONTRÔLE (« grounding ») :
+#   1. chaque citation doit viser un extrait réellement fourni (sinon elle est supprimée) ;
+#   2. si l'utilisateur demande une figure disponible, la réponse doit la citer ;
+#   3. un second modèle vérifie que CHAQUE phrase est soutenue par les extraits cités.
+# Résultat : verified=True (on répond) ou False avec un « feedback » (reprise par generate, une fois au plus).
 def verify(state: AgentState) -> dict:
     # Copie du brouillon : on va remplacer ses citations par la liste nettoyée.
     draft = dict(state["draft"])
@@ -398,6 +453,7 @@ def verify(state: AgentState) -> dict:
     if check.contradiction_between_sources:
         notes.append("Les sources citées se contredisent : faire confirmer par le responsable de maintenance.")
     # Phrases jugées non soutenues par les extraits cités.
+    # Ensemble des numéros de phrases jugées non soutenues.
     rejected = {c.number for c in check.claims if not c.supported}
     unsupported = [s for i, s in enumerate(sentences, 1) if i in rejected]
     if unsupported and state["attempts"] >= 2 and len(unsupported) * 2 < len(sentences):
@@ -413,6 +469,7 @@ def verify(state: AgentState) -> dict:
 
 # Nœud 7 : assemble la réponse finale (ou l'abstention si la vérification a échoué).
 def respond(state: AgentState) -> dict:
+    # Une réponse déjà fixée par un nœud précédent (refus, clarification, mode dégradé) est gardée telle quelle.
     if state.get("response"):
         return {}
     draft, notes = state["draft"], state["notes"]
@@ -475,6 +532,8 @@ def await_approval(state: AgentState) -> dict:
     """Pause durable. Tout contenu modifié est re-présenté : il exige une nouvelle validation."""
     # interrupt() suspend le graphe ici. L'exécution reprend à cette même ligne quand decide() envoie la décision ;
     # `decision` reçoit alors {"action": "approve" | "reject" | "edit", ...}.
+    # ⚠ Point clé : à la PREMIÈRE exécution, interrupt() arrête le graphe ici et l'API répond « en attente d'approbation ».
+    # Plus tard, decide() relance le graphe : ce nœud est réexécuté depuis le début et interrupt() renvoie alors la décision.
     decision = interrupt({"type": "ticket_approval", "proposal": state["proposal"]})
     proposal = state["proposal"]
     # Contenu modifié : nouvelle empreinte, et le graphe revient à ce nœud pour une nouvelle approbation.
@@ -513,6 +572,7 @@ def create_ticket(state: AgentState) -> dict:
 # ----------------------------------------------------------------------- transitions
 # Transitions : choisissent le nœud suivant d'après l'état. Une réponse déjà fixée (refus, abstention...)
 # mène directement à respond.
+# Fabrique une fonction de transition : « respond » si une réponse est déjà fixée, sinon le nœud cible.
 def _stop_or(target: str):
     return lambda state: "respond" if state.get("response") else target
 
@@ -546,10 +606,12 @@ def _after_approval(state: AgentState) -> str:
 
 # Construit le graphe : nœuds, puis arêtes (fixes ou conditionnelles).
 def build(checkpointer=None):
+    # StateGraph(AgentState) : graphe dont l'état a la forme d'AgentState.
     g = StateGraph(AgentState)
     # Chaque fonction devient un nœud nommé comme elle (le nom apparaît dans le suivi de progression de l'interface).
     for node in (check_access, analyze, retrieve, consult_history, generate, verify, respond, prepare_ticket,
                  await_approval, create_ticket):
+        # node.__name__ = nom de la fonction (« check_access »...) : utilisé comme nom du nœud.
         g.add_node(node.__name__, node)
     # Arêtes : START -> accès -> analyse -> recherche -> (historique) -> rédaction <-> vérification -> réponse
     # -> (bon de travail -> attente d'approbation -> création). Les arêtes conditionnelles appellent une fonction
@@ -573,6 +635,7 @@ def build(checkpointer=None):
 
 # Graphe partagé, avec sauvegarde de l'état dans SQLite : une approbation en attente survit à un redémarrage.
 @lru_cache
+# Le graphe est construit une seule fois par processus (lru_cache), puis réutilisé pour toutes les questions.
 def get_graph():
     # check_same_thread=False : la connexion est partagée entre les fils de traitement de l'API.
     connection = sqlite3.connect(get_settings().data_dir / "checkpoints.sqlite3", check_same_thread=False)
@@ -608,9 +671,13 @@ def _result(state: dict, run_id: str, awaiting: bool | None = None) -> dict:
             | {"seconds": round(time.time() - state.get("started", time.time()), 1)}}
 
 
+# GÉNÉRATEUR (« yield ») : la fonction renvoie les événements un par un, au fur et à mesure.
+# L'API les transmet à l'interface en direct (SSE) pour afficher « Recherche… », « Rédaction… », etc.
 def ask_events(run_id: str, username: str, question: str, equipment_id: str | None = None,
                photo_key: str | None = None):
     """Exécute le graphe en publiant chaque étape terminée, puis le résultat."""
+    # Si l'API est encore en train de charger ses modèles, on attend la fin AVANT de démarrer le chronomètre.
+    encoders.wait_for_warm_up()
     started, error, state = time.time(), None, {}
     config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25, **_trace_config(run_id, username, "ask")}
     # (config ci-dessus) thread_id : identifiant de la sauvegarde de cet échange ; recursion_limit borne le nombre d'étapes.
@@ -622,12 +689,14 @@ def ask_events(run_id: str, username: str, question: str, equipment_id: str | No
             for node in update:
                 if not node.startswith("__"):
                     yield {"type": "step", "node": node}
+        # get_state : relit l'état sauvegardé ; snapshot.next n'est pas vide si le graphe est en pause (interrupt).
         snapshot = get_graph().get_state(config)
         state = snapshot.values
         yield {"type": "result", "result": _result(state, run_id, awaiting=bool(snapshot.next))}
     except Exception as exc:
         error = type(exc).__name__
         raise
+    # finally : exécuté dans tous les cas (succès ou erreur) ; on enregistre toujours la ligne de supervision.
     finally:            # métadonnées techniques seulement : ni question, ni réponse
         with session() as db:
             # merge : insère la ligne, ou la remplace si elle existe déjà (même run_id).
@@ -645,6 +714,7 @@ def ask(run_id: str, username: str, question: str, equipment_id: str | None = No
     return events[-1]["result"]
 
 
+# Appelé par l'API (POST /runs/{run_id}/decision) quand l'utilisateur approuve, modifie ou rejette le ticket.
 def decide(run_id: str, username: str, decision: dict) -> dict:
     """Reprend un workflow en pause. Seul l'auteur de la demande peut l'approuver."""
     config = {"configurable": {"thread_id": run_id}, "recursion_limit": 25}
@@ -657,4 +727,5 @@ def decide(run_id: str, username: str, decision: dict) -> dict:
     audit(username, f"approval:{decision['action']}", run_id, True)
     # La reprise après la décision humaine apparaît comme une seconde trace, reliée par le même run_id.
     config |= _trace_config(run_id, username, f"decision:{decision['action']}")
+    # Command(resume=decision) : reprend le graphe en pause ; la valeur devient le retour de interrupt().
     return _result(get_graph().invoke(Command(resume=decision), config), run_id)

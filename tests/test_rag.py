@@ -1,3 +1,6 @@
+# Tests de la RECHERCHE (medimaint/rag/) : fusion RRF, extraction d'un vrai manuel avec sa provenance,
+# OCR d'une page scannée, filtre d'accès appliqué par Qdrant, répartition des 150 scénarios.
+# Certains tests ont besoin des PDF téléchargés (@needs_corpus) : ils sont sautés si le corpus est absent.
 import io
 
 import numpy as np

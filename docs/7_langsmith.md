@@ -25,6 +25,14 @@ Les deux traces portent la métadonnée `medimaint_run_id`, le même identifiant
    LANGSMITH_API_KEY=<clé>
    LANGSMITH_PROJECT=medimaint
    ```
+   **Attention à la région du compte.** Regardez l'adresse du site LangSmith dans le navigateur une fois connecté :
+   | Adresse du site | Ligne à ajouter dans `.env` |
+   |---|---|
+   | `smith.langchain.com` | rien (adresse par défaut) |
+   | `eu.smith.langchain.com` | `LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com` |
+   | `aws.smith.langchain.com` | `LANGSMITH_ENDPOINT=https://aws.api.smith.langchain.com` |
+
+   Une clé envoyée à la mauvaise région est refusée avec une erreur **403 Forbidden**, exactement comme une clé fausse. C'est le cas de ce projet : le compte est sur `aws.smith.langchain.com`.
 3. Relancer `.\start.ps1`. Le point `/health` et la page Supervision indiquent alors `tracing: langsmith:medimaint`.
 4. Poser une question, puis ouvrir le projet `medimaint` dans LangSmith.
 

@@ -1,4 +1,5 @@
 """Voix : transcription contrôlée (format, taille, quota) et messages vocaux Telegram, sans appel réel à Groq."""
+# Le fixture « heard » remplace la transcription réelle (Groq Whisper) par un texte fixe.
 import pytest
 
 

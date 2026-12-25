@@ -2,19 +2,51 @@
 
 Usage : uv run uvicorn medimaint.api:app --port 8010
 """
+# ============================================================================================
+# RÔLE DU FICHIER : LA PORTE D'ENTRÉE DE MEDIMAINT
+# L'API HTTP que tout le monde appelle : l'interface web (web/app.js), le bot Telegram, les scripts
+# d'évaluation. Elle ne contient pas l'intelligence (c'est l'agent, medimaint/agent/graph.py) : elle
+# vérifie QUI demande, ce qu'il a le DROIT de demander, valide les entrées, puis délègue.
+#
+# FASTAPI EN QUELQUES MOTS
+#   - « @app.get("/chemin") » / « @app.post("/chemin") » au-dessus d'une fonction = une ROUTE (une adresse).
+#   - Les paramètres de la fonction sont lus automatiquement dans la requête (formulaire, JSON, URL),
+#     et leurs types sont vérifiés (erreur 422 si un champ manque ou est invalide).
+#   - « Depends(...) » = « injection de dépendance » : FastAPI appelle d'abord une fonction de contrôle
+#     (ex. current_user, qui vérifie le jeton de connexion) et passe son résultat à la route.
+#   - Une documentation interactive est générée automatiquement : http://127.0.0.1:8010/docs
+#   - uvicorn est le serveur qui fait tourner l'application (voir start.ps1).
+#
+# CODES HTTP UTILISÉS
+#   200 OK · 401 non connecté · 403 interdit · 404 introuvable (ou caché) · 413 trop volumineux ·
+#   415 format non pris en charge · 422 entrée invalide · 429 quota atteint · 500 erreur · 503 service indisponible.
+#
+# PLAN DU FICHIER
+#   démarrage (purge, préchargement) -> authentification -> assistant (/ask, /ask/stream) -> voix ->
+#   décisions sur les tickets -> historique -> équipements (via MCP) -> documents -> supervision ->
+#   en-têtes de sécurité et interface web.
+# ============================================================================================
 from __future__ import annotations
 
 import io
 import json
 import logging
+
+# statistics : médiane des temps de réponse (page Supervision).
 import statistics
 import threading
 import time
 import uuid
+
+# defaultdict : dictionnaire qui crée une valeur par défaut pour une clé absente ; deque : file efficace aux deux bouts.
 from collections import defaultdict, deque
+
+# asynccontextmanager : sert à écrire la fonction lifespan (code exécuté au démarrage et à l'arrêt de l'API).
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
+
+# Annotated[type, info] : ajoute une information (ex. « lu dans le formulaire ») à un type de paramètre.
 from typing import Annotated, Literal
 
 # FastAPI : framework web. Depends injecte des contrôles (connexion, rôle) avant chaque route ;
@@ -23,8 +55,12 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, Uploa
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
+
+# PIL (Pillow) : ouverture, rotation et réduction des photos envoyées.
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
+
+# delete, func, select : construction de requêtes SQL avec SQLAlchemy (func.count() = COUNT(*)).
 from sqlalchemy import delete, func, select
 
 from medimaint import llm, mcp_client
@@ -68,6 +104,7 @@ _failures: dict[str, deque] = defaultdict(deque)
 _DUMMY_HASH = hash_password("compte-inexistant")
 
 
+# Purge = suppression automatique des données personnelles trop anciennes (principe de minimisation, RGPD).
 def purge() -> None:
     """Applique la durée de conservation aux photos, conversations et points de reprise."""
     s = get_settings()
@@ -90,9 +127,9 @@ def warm_up() -> None:
     """Charge les modèles au démarrage : sinon la première question attend plus de 40 s."""
     try:
         # Un premier calcul factice force le chargement de chaque modèle en mémoire (texte, CLIP, reranker, index).
-        encoders.embed_query("préchauffage")
-        encoders.embed_visual_query("préchauffage")
-        encoders.rerank_scores("préchauffage", ["texte"])
+        # Pendant ce chargement, les questions reçues attendent avant de démarrer leur chronomètre
+        # (encoders.wait_for_warm_up, appelé par le graphe).
+        encoders.warm_up()
         index.client()
         log.warning("Modèles chargés : MediMaint est prêt.")
     except Exception as exc:  # noqa: BLE001 (la première question signalera le problème)
@@ -101,11 +138,13 @@ def warm_up() -> None:
 
 # Au démarrage : purge des données expirées, puis préchargement des modèles en arrière-plan
 # (l'API répond tout de suite, sans attendre la fin du chargement).
+# lifespan : FastAPI exécute le code avant « yield » au démarrage, et le code après « yield » à l'arrêt.
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     purge()
     if get_settings().warm_up:
         # daemon=True : ce fil de préchargement ne retarde pas l'arrêt de l'API.
+        # Thread = fil d'exécution parallèle : les modèles se chargent pendant que l'API répond déjà (ex. à /health).
         threading.Thread(target=warm_up, daemon=True).start()
     yield
 
@@ -115,6 +154,7 @@ app = FastAPI(title="MediMaint AI", version="1.0.0", lifespan=lifespan)
 
 
 # Tout refus d'accès non intercepté devient une réponse HTTP 403.
+# Gestionnaire d'erreur global : évite de répéter try/except AccessDenied dans chaque route.
 @app.exception_handler(AccessDenied)
 async def _denied(_, exc: AccessDenied):
     return JSONResponse({"detail": str(exc)}, status_code=403)
@@ -122,6 +162,7 @@ async def _denied(_, exc: AccessDenied):
 
 # --------------------------------------------------------------- authentification
 # Dépendance FastAPI : lit le jeton « Bearer », vérifie sa signature et relit les droits en base.
+# HTTPBearer lit l'en-tête « Authorization: Bearer <jeton> » ; auto_error=False : on gère nous-mêmes l'absence.
 def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
                  ) -> Principal:
     # Aucun en-tête Authorization : la personne n'est pas connectée.
@@ -148,12 +189,15 @@ def manager(user: UserDep) -> Principal:
 
 
 # Longueurs bornées : un corps de requête énorme est refusé avant tout calcul.
+# Corps JSON attendu par /auth/login : {"username": "...", "password": "..."}.
 class Login(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=200)
 
 
 # Connexion : vérifie le mot de passe et renvoie un jeton de session (8 h) avec le profil.
+# Exemple d'appel : POST /auth/login avec {"username": "amina", "password": "..."} -> {"access_token": "eyJ..."}.
+# L'interface garde ce jeton et l'envoie ensuite dans l'en-tête Authorization de chaque requête.
 @app.post("/auth/login")
 def login(body: Login) -> dict:
     # Oublie les échecs de plus de 5 minutes, puis bloque après 5 échecs récents.
@@ -182,6 +226,7 @@ def login(body: Login) -> dict:
 
 # --------------------------------------------------------------------- assistant
 def prepare_photo(data: bytes) -> bytes:
+    # EXIF : informations cachées dans une photo (modèle d'appareil, date, parfois position GPS) : on les supprime.
     """Valide, réoriente, réduit et réencode : les métadonnées EXIF (dont GPS) sont supprimées."""
     s = get_settings()
     # Photo de plus de 8 Mo refusée avant même d'être décodée.
@@ -221,6 +266,7 @@ def _save_conversation(user: Principal, result: dict, question: str, channel: st
 
 
 # Contrôles communs à /ask et /ask/stream : longueur de la question, quota quotidien, photo.
+# Renvoie (question nettoyée, identifiant de l'échange, clé de la photo chiffrée ou None).
 def _prepare_request(user: Principal, question: str, photo: UploadFile | None) -> tuple[str, str, str | None]:
     s, question = get_settings(), question.strip()
     # Question de 3 à 2 000 caractères : ni vide, ni démesurée.
@@ -245,6 +291,7 @@ def _prepare_request(user: Principal, question: str, photo: UploadFile | None) -
 
 # Version simple : renvoie la réponse complète en une fois (utilisée par l'évaluation et le bot Telegram).
 @app.post("/ask")
+# « user: UserDep » : connexion obligatoire. Form() : champ de formulaire. File() : fichier envoyé (photo).
 def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
         photo: Annotated[UploadFile | None, File()] = None) -> dict:
     question, run_id, photo_key = _prepare_request(user, question, photo)
@@ -261,9 +308,12 @@ def ask(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated
 
 
 @app.post("/ask/stream")
+# Variante en « streaming » utilisée par l'interface web : le navigateur reçoit les étapes au fur et à mesure.
 def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: Annotated[str | None, Form()] = None,
                photo: Annotated[UploadFile | None, File()] = None,
                channel: Annotated[Channel, Form()] = "assistant") -> StreamingResponse:
+    # SSE (« Server-Sent Events ») : une réponse HTTP qui reste ouverte et dans laquelle le serveur écrit
+    # des événements successifs. Plus simple qu'un WebSocket quand seul le serveur parle.
     """Même traitement que /ask, publié étape par étape (Server-Sent Events)."""
     question, run_id, photo_key = _prepare_request(user, question, photo)
 
@@ -288,11 +338,11 @@ def ask_stream(user: UserDep, question: Annotated[str, Form()], equipment_id: An
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
-# Décision humaine sur un ticket proposé : approuver (avec l'empreinte du contenu vu), rejeter ou modifier.
 # --------------------------------------------------------------------- voix
 @app.post("/voice/transcribe")
 def voice_transcribe(user: UserDep, audio: Annotated[UploadFile, File()]) -> dict:
     """Transforme un enregistrement de la voix en texte ; la question part ensuite par /ask/stream comme du texte."""
+    # Import tardif : le module voix (et la bibliothèque openai) n'est chargé que si cette route est utilisée.
     from medimaint import voice
     s = get_settings()
     # 1. Format accepté ? (le navigateur indique le type de l'enregistrement, ex. audio/webm;codecs=opus)
@@ -321,14 +371,18 @@ def voice_transcribe(user: UserDep, audio: Annotated[UploadFile, File()]) -> dic
     return {"text": text[:s.max_question_chars]}
 
 
+# Décision humaine sur un ticket proposé : approuver (avec l'empreinte du contenu vu), rejeter ou modifier.
 class Decision(BaseModel):
+    # Corps JSON attendu par /runs/{run_id}/decision. Literal : seules ces trois actions sont acceptées.
     action: Literal["approve", "reject", "edit"]
+    # Empreinte du contenu que l'utilisateur a VU : elle doit correspondre au brouillon en attente.
     content_sha256: str | None = None
     title: str = Field("", max_length=200)
     description: str = Field("", max_length=4000)
 
 
 # Reprend le graphe en pause ; seul l'auteur de la demande peut décider (sinon 404, sans rien révéler).
+# {run_id} dans le chemin : FastAPI le passe en paramètre run_id de la fonction.
 @app.post("/runs/{run_id}/decision")
 def decide(run_id: str, body: Decision, user: UserDep) -> dict:
     # Une modification doit garder un titre et une description non vides.
@@ -350,6 +404,7 @@ def decide(run_id: str, body: Decision, user: UserDep) -> dict:
 # Journal personnel : les 50 dernières conversations de l'utilisateur, déchiffrées à la lecture.
 # ?channel=conversation : seulement les échanges avec Maïa (historique de la page Conversation).
 @app.get("/conversations")
+# « channel: Channel | None = None » : paramètre facultatif lu dans l'URL (?channel=conversation).
 def conversations(user: UserDep, channel: Channel | None = None) -> list[dict]:
     with session() as db:
         # Seules les conversations de l'utilisateur connecté sont lues : personne ne voit celles des autres.
@@ -358,9 +413,11 @@ def conversations(user: UserDep, channel: Channel | None = None) -> list[dict]:
     out = []
     for r in rows:
         data = json.loads(decrypt(r.payload.encode()))
+        # setdefault : ajoute la clé seulement si elle est absente.
         data.setdefault("channel", "assistant")       # échanges enregistrés avant l'ajout du canal
         # Le canal est dans la partie chiffrée : le filtre se fait donc après déchiffrement.
         if channel is None or data["channel"] == channel:
+            # **data : recopie toutes les clés de data (question, result, channel) dans le dictionnaire renvoyé.
             out.append({"run_id": r.run_id, "created_at": r.created_at.isoformat(), **data})
     return out[:50]
 
@@ -368,6 +425,7 @@ def conversations(user: UserDep, channel: Channel | None = None) -> list[dict]:
 # Effacer son historique avec Maïa (ou tout son journal) : droit de l'utilisateur sur ses propres données.
 @app.delete("/conversations")
 def delete_conversations(user: UserDep, channel: Channel | None = None) -> dict:
+    # On ne supprime QUE les conversations de l'utilisateur connecté (filtre sur username).
     with session() as db:
         rows = db.scalars(select(Conversation).where(Conversation.username == user.username)).all()
         doomed = [r for r in rows if channel is None
@@ -386,6 +444,7 @@ def equipment(user: UserDep) -> list[dict]:
     with session() as db:
         rows = db.scalars(select(Equipment).order_by(Equipment.family, Equipment.name)).all()
     return [{"id": e.id, "name": e.name, "type": e.equipment_type, "brand": e.brand, "family": e.family}
+            # Filtre d'accès appliqué en Python, élément par élément.
             for e in rows if user.can_access([e.group])]
 
 
@@ -437,6 +496,7 @@ def documents(user: UserDep) -> list[dict]:
 # PDF complet, après contrôle d'accès.
 @app.get("/documents/{document_id}/file")
 def document_file(document_id: str, user: UserDep) -> Response:
+    # Response(octets, media_type=...) : renvoie directement le contenu binaire du fichier au navigateur.
     return Response(get_store().get(_document(document_id, user).file_key), media_type="application/pdf")
 
 
@@ -449,6 +509,7 @@ def document_page(document_id: str, page: int, user: UserDep) -> Response:
     with pymupdf.open(stream=get_store().get(doc.file_key), filetype="pdf") as pdf:
         if not 1 <= page <= len(pdf):
             raise HTTPException(404, "Page inexistante.")
+        # pdf[page - 1] : les pages sont numérotées à partir de 0 dans PyMuPDF, à partir de 1 pour l'utilisateur.
         return Response(pdf[page - 1].get_pixmap(dpi=100).tobytes("jpeg"), media_type="image/jpeg")
 
 
@@ -491,6 +552,7 @@ def health() -> dict:
             "tracing": graph.run_versions()["tracing"]}
 
 
+# Cache en mémoire du lien t.me (évite d'appeler Telegram à chaque affichage de l'interface).
 _telegram_link: dict[str, str] = {}
 
 
@@ -519,6 +581,7 @@ def integrations(user: UserDep) -> dict:
 
 # Supervision (responsables) : volumes, statuts, latences, consommation et derniers accès refusés.
 @app.get("/stats")
+# « _ » : le paramètre n'est pas utilisé dans la fonction ; Depends(manager) sert seulement à imposer le rôle.
 def stats(_: Annotated[Principal, Depends(manager)]) -> dict:
     with session() as db:
         # Les 500 dernières exécutions et les 50 derniers refus d'accès servent à calculer les indicateurs.
@@ -527,6 +590,7 @@ def stats(_: Annotated[Principal, Depends(manager)]) -> dict:
                              .order_by(AuditEvent.at.desc()).limit(50)).all()
     # Durées triées : la médiane est la valeur du milieu, le p95 celle sous laquelle se trouvent 95 % des demandes.
     latencies = sorted(r.latency_s for r in runs)
+    # defaultdict(int) : un statut jamais vu commence à 0, ce qui permet d'écrire directement « += 1 ».
     by_status: dict[str, int] = defaultdict(int)
     for r in runs:
         by_status[r.status] += 1
@@ -550,6 +614,7 @@ CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script
 
 
 # En-têtes de sécurité ajoutés à toutes les réponses.
+# Middleware : fonction exécutée autour de CHAQUE requête (avant et après la route).
 @app.middleware("http")
 async def security_headers(request, call_next):
     # La route traite d'abord la requête ; les en-têtes de sécurité sont ajoutés ensuite à sa réponse.
@@ -571,4 +636,5 @@ def home() -> RedirectResponse:
 
 
 # Les fichiers du dossier web/ sont servis sous /app/ (index.html par défaut).
+# mount : sert un dossier entier de fichiers statiques ; html=True renvoie index.html pour « /app/ ».
 app.mount("/app", StaticFiles(directory=WEB, html=True), name="web")

@@ -4,6 +4,17 @@
 //  - Avatar   : « Maïa », personnage SVG dont la bouche est un tracé d'ECG ; quatre états :
 //               repos, écoute, réflexion, parole.
 // La transcription (voix -> texte) est faite par le serveur (/voice/transcribe, Whisper chez Groq).
+// ============================================================================================
+// NOTIONS UTILES POUR CE FICHIER
+//   - « export » : rend une fonction/classe utilisable depuis un autre fichier (app.js l'importe).
+//   - Promise (promesse) : objet qui représente un résultat futur ; « await » attend ce résultat.
+//   - MediaRecorder : enregistreur audio intégré au navigateur. getUserMedia : demande l'accès au micro
+//     (le navigateur affiche une autorisation la première fois).
+//   - Web Audio (AudioContext, AnalyserNode) : analyse du son en direct, ici pour mesurer le volume.
+//   - speechSynthesis : synthèse vocale intégrée au navigateur et au système (voix Windows) : gratuite, locale,
+//     aucune donnée envoyée à un service externe pour la lecture.
+//   - requestAnimationFrame : exécute une fonction à la prochaine image affichée (~60 fois par seconde).
+// ============================================================================================
 
 // ------------------------------------------------------------------ prise en charge
 // Le mode vocal a besoin de trois API du navigateur : accès au micro, enregistrement, synthèse vocale.
@@ -12,6 +23,7 @@ export const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.
 export const canSpeak = "speechSynthesis" in window;
 
 // ------------------------------------------------------------------ enregistrement
+// Boolean(...) convertit en vrai/faux ; « ?. » évite une erreur si mediaDevices n'existe pas.
 // Seuils de la détection de parole, sur le niveau sonore moyen (RMS, entre 0 et 1).
 const SPEECH_LEVEL = 0.035;     // au-dessus : l'utilisateur parle
 const SILENCE_MS = 1400;        // silence après avoir parlé : fin de la question
@@ -22,6 +34,7 @@ export class Recorder {
   // onLevel(niveau) est appelé environ 60 fois par seconde : il anime l'avatar pendant l'écoute.
   constructor({ onLevel = () => {} } = {}) {
     this.onLevel = onLevel;
+    // Classe = modèle d'objet ; « new Recorder() » crée un enregistreur, « this » désigne cet objet.
     this.active = false;
   }
 
@@ -36,6 +49,7 @@ export class Recorder {
     recorder.addEventListener("dataavailable", (e) => { if (e.data.size) chunks.push(e.data); });
 
     // Analyseur Web Audio : mesure en continu le volume du micro, sans rien envoyer nulle part.
+    // Blob = morceau de données binaires (ici l'audio) que l'on peut envoyer au serveur dans un FormData.
     const context = new AudioContext();
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
@@ -43,6 +57,7 @@ export class Recorder {
     const samples = new Float32Array(analyser.fftSize);
 
     this.active = true;
+    // fftSize : taille de la fenêtre d'analyse (nombre d'échantillons sonores lus à chaque mesure).
     const started = performance.now();
     let spoke = false, lastVoice = started;
 
@@ -51,6 +66,7 @@ export class Recorder {
       const finish = () => {
         this.active = false;
         stream.getTracks().forEach((t) => t.stop());
+        // new Promise((resolve) => ...) : on appellera resolve(résultat) quand l'enregistrement sera terminé.
         context.close();
         this.onLevel(0);
       };
@@ -88,6 +104,7 @@ export class Recorder {
 // Choisit la meilleure voix française disponible : voix « naturelles » d'Edge, puis voix Windows (Hortense, Denise...).
 function frenchVoice() {
   const voices = speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith("fr"));
+  // Score de chaque voix : +2 si elle est « naturelle/neurale », +1 si elle est en français de France.
   const score = (v) => (/natural|neural|online/i.test(v.name) ? 2 : 0) + (v.lang === "fr-FR" ? 1 : 0);
   return voices.sort((a, b) => score(b) - score(a))[0] || null;
 }
@@ -96,6 +113,7 @@ if (canSpeak) speechSynthesis.getVoices();
 
 // Découpe en phrases de moins de 220 caractères : certains navigateurs coupent les énoncés trop longs.
 function sentences(text) {
+  // Expression régulière : morceaux de texte qui se terminent par une ponctuation forte.
   const parts = text.replace(/\s+/g, " ").match(/[^.!?;:]+[.!?;:]?/g) || [];
   const out = [];
   for (const p of parts) {
@@ -124,12 +142,14 @@ export function speak(text, { onStart = () => {}, onWord = () => {}, onEnd = () 
       const s = queue.shift();
       // Fin du texte, ou lecture interrompue entre-temps (bouton Arrêter, Échap, nouvelle question).
       if (!s || mine !== generation) { onEnd(); resolve(); return; }
+      // SpeechSynthesisUtterance : un « énoncé » à prononcer (texte + voix + vitesse) ; on les enchaîne un par un.
       const u = new SpeechSynthesisUtterance(s);
       u.lang = "fr-FR";
       if (voice) u.voice = voice;
       u.rate = 1.03;                      // légèrement plus rapide que la normale, sans perdre en clarté
       u.onstart = () => { if (first) { first = false; onStart(); } };
       u.onboundary = (e) => { if (e.name === "word" || e.name === undefined) onWord(); };   // un mot prononcé
+      // À la fin d'une phrase, on lance la suivante (next) : la lecture avance ainsi phrase par phrase.
       u.onend = next;
       u.onerror = next;                   // une phrase illisible ne bloque pas la suite
       speechSynthesis.speak(u);
@@ -161,6 +181,7 @@ export function spokenText(result, docLabel) {
   if (r.clarification_question) parts.push(clean(r.clarification_question));
   if (r.status === "answered" && r.citations.length) {
     // Deux sources au plus à l'oral ; toutes restent cliquables à l'écran.
+    // new Map(...) indexée par document : une seule mention par document, même s'il est cité plusieurs fois.
     const named = [...new Map(r.citations.map((c) => [c.document_id, c])).values()].slice(0, 2)
       .map((c) => `${docLabel(c.document_id)}, page ${c.page}`);
     parts.push(`Sources : ${named.join(", et ")}.`);
@@ -197,6 +218,7 @@ const AVATAR_SVG = `
   </g>
 </svg>`;
 
+// L'avatar n'est qu'un dessin SVG ; ses animations (clignement, halos, bouche) sont décrites dans styles.css.
 export class Avatar {
   constructor() {
     this.node = document.createElement("div");

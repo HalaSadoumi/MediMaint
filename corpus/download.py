@@ -4,6 +4,16 @@ Usage : uv run python -m corpus.download
 Les PDF ne sont pas versionnés dans Git : ils sont récupérés chez leur éditeur puis
 comparés à l'empreinte SHA-256 enregistrée dans sources.json.
 """
+# ============================================================================================
+# RÔLE DU FICHIER
+# Récupère toutes les données RÉELLES du projet (exigence : aucune donnée inventée) :
+#   - 46 PDF de maintenance (modules NEST360, aide-mémoire, corrigés, spécification de l'OMS) ;
+#   - des photos libres de droits d'équipements (Wikimedia Commons), pour les tests avec image ;
+#   - des rapports d'incidents publics de la FDA (base MAUDE), qui jouent le rôle d'« historique ».
+# POURQUOI NE PAS METTRE LES PDF DANS GIT ?
+# Ils appartiennent à leurs éditeurs : on ne les redistribue pas. Chacun les télécharge à la source.
+# L'empreinte SHA-256 notée dans sources.json garantit que tout le monde indexe exactement le même fichier.
+# ============================================================================================
 from __future__ import annotations
 
 import hashlib
@@ -16,6 +26,7 @@ import httpx
 
 from corpus.equipment import TYPES
 
+# ROOT = dossier corpus/ ; les PDF vont dans corpus/pdf et les photos dans corpus/photos (ignorés par Git).
 ROOT = Path(__file__).resolve().parent
 PDF_DIR, PHOTO_DIR = ROOT / "pdf", ROOT / "photos"
 SOURCES, FDA_FILE = ROOT / "sources.json", ROOT / "fda_events.json"
@@ -31,6 +42,7 @@ def load_sources() -> dict:
 # Télécharge chaque PDF chez son éditeur et vérifie son empreinte : un fichier modifié est refusé.
 def fetch_documents(client: httpx.Client) -> None:
     PDF_DIR.mkdir(exist_ok=True)
+    # Chaque entrée de sources.json décrit un document : identifiant, titre, URL, empreinte, licence, groupes...
     for doc in load_sources()["documents"]:
         path = PDF_DIR / f"{doc['document_id']}.pdf"
         # Déjà présent et identique : rien à faire.
@@ -55,6 +67,7 @@ def fetch_photos(client: httpx.Client) -> None:
         if path.exists():
             continue
         # Wikimedia limite le débit (HTTP 429) : jusqu'à 4 tentatives, avec une attente croissante.
+        # Stratégie de « nouvelles tentatives avec attente croissante » : 10 s, 20 s, 30 s...
         for attempt in range(4):
             response = client.get(photo["url"])
             if response.status_code != 429:
@@ -65,8 +78,10 @@ def fetch_photos(client: httpx.Client) -> None:
         time.sleep(2)
 
 
+# per_type : nombre maximal de rapports conservés par type d'équipement.
 def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
     """Rapports publics MAUDE (domaine public) ; le texte brut est conservé, non réécrit."""
+    # Déjà téléchargé : on ne refait pas les requêtes (le fichier fda_events.json sert de cache).
     if FDA_FILE.exists():
         return
     events: list[dict] = []
@@ -83,6 +98,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
         # Rapports retenus pour ce type, indexés par numéro (évite les doublons entre requêtes).
         found: dict[str, dict] = {}
         for brand, query in queries:
+            # params : paramètres de la requête, ajoutés à l'URL (?search=...&sort=...&limit=40).
             response = client.get(FDA_URL, params={
                 # Seulement les dysfonctionnements (pas les accidents cliniques), depuis 2012, du plus récent au plus ancien.
                 "search": f'{query} AND event_type:"Malfunction" AND date_of_event:[2012-01-01 TO 2026-12-31]',
@@ -98,6 +114,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
                 text = next((m["text"] for m in r.get("mdr_text", [])
                              if m["text_type_code"].startswith("Description")), "")
                 problems = [p for p in r.get("product_problems") or [] if p and "Adverse Event" not in p]
+                # « or [{}] » : si la liste des appareils est absente ou vide, on prend un dictionnaire vide pour éviter une erreur.
                 device = (r.get("device") or [{}])[0]
                 # On ignore les récits trop courts ou trop longs, les rapports sans problème et les doublons.
                 if not 60 <= len(text) <= 1200 or not problems or r["report_number"] in found:
@@ -122,6 +139,7 @@ def fetch_fda(client: httpx.Client, per_type: int = 12) -> None:
 def main() -> None:
     # User-Agent générique, sans donnée personnelle.
     headers = {"User-Agent": "medimaint-demo/1.0 (projet pedagogique; python-httpx)"}
+    # follow_redirects=True : suit les redirections HTTP (fréquentes sur les sites des éditeurs).
     with httpx.Client(timeout=120, follow_redirects=True, headers=headers) as client:
         fetch_documents(client)
         fetch_photos(client)

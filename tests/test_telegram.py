@@ -1,4 +1,6 @@
 """Telegram avec un faux serveur Telegram : liste blanche, réponse, photo, approbation par bouton."""
+# Le fixture « telegram » (conftest.py) fournit : push(update) pour simuler un message reçu,
+# sent (liste des messages envoyés par le bot) et le client lui-même.
 # Mêmes valeurs que dans conftest.py (compte autorisé relié à amina, conversation de test).
 USER_ID, CHAT_ID = 111222333, 444555666
 

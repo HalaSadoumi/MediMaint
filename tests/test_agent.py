@@ -214,3 +214,15 @@ def test_streaming_reports_real_steps_then_result(api):
     assert steps[:3] == ["check_access", "analyze", "retrieve"] and "verify" in steps
     assert events[-1]["type"] == "result" and events[-1]["result"]["response"]["status"] == "answered"
     assert len(api.get("/conversations", headers=api.login("amina")).json()) == 1
+
+
+def test_answer_text_drops_copied_references_and_raw_markdown():
+    from medimaint.agent.graph import clean_answer
+    text = ("Voici la procédure :\n"
+            "*   Retirez le filtre [document_id=module_oxygen_concentrator | page=18 | element_id=section_18_2].\n"
+            "*   *Note OMS* : nettoyer chaque semaine [oms_concentrateurs, page 34, section_34_2].\n"
+            "Plage [0-5 V] conservée.")
+    assert clean_answer(text) == ("Voici la procédure :\n"
+                                  "- Retirez le filtre.\n"
+                                  "- Note OMS : nettoyer chaque semaine.\n"
+                                  "Plage [0-5 V] conservée.")

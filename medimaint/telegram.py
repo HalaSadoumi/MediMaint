@@ -49,7 +49,8 @@ HELP = ("Posez une question de maintenance ou envoyez une photo avec une légend
 def format_result(result: dict) -> str:
     # result = JSON renvoyé par l'API /ask ; result["response"] suit le schéma AssistantResponse (schemas.py).
     r = result["response"]
-    lines = [r["answer"]]
+    # Texte brut : les marques de gras « ** » s'afficheraient telles quelles dans Telegram.
+    lines = [r["answer"].replace("**", "")]
     # Question de clarification posée par l'agent quand la demande est ambiguë.
     if r["clarification_question"]:
         lines.append(f"\n{r['clarification_question']}")

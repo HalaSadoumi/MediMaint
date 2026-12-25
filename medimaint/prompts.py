@@ -27,7 +27,7 @@ from medimaint.config import ROOT
 
 # Version active de chaque prompt : changer de version = ajouter prompts/<nom>_v2.yaml et modifier cette ligne.
 # Ces versions sont enregistrées avec chaque exécution (traçabilité dans MLflow et la table runs).
-ACTIVE = {"answer": "v1", "visual_analysis": "v1", "evidence_check": "v1", "ticket_draft": "v1"}
+ACTIVE = {"answer": "v2", "visual_analysis": "v1", "evidence_check": "v1", "ticket_draft": "v1"}
 
 
 @dataclass(frozen=True)

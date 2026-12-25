@@ -186,10 +186,24 @@ def _tool(state: AgentState, tool: str, arguments: dict):
     return mcp_client.call_tool(tool, arguments, principal_of(state["username"]), timeout)
 
 
+# Référence recopiée dans le texte, par exemple « [document_id=x | page=18 | element_id=y] » ou « [x, page 11, figure_11_3] ».
+_INLINE_REFERENCE = re.compile(r"[ \t]*\[[^\]\n]*?\bpage\s*=?\s*\d+[^\]\n]*\]")
+# Italique Markdown à un seul astérisque (« *Note OMS :* »), que l'interface et Telegram afficheraient tel quel.
+_ITALIC = re.compile(r"(?<![*\w])\*(?![*\s])([^*\n]+?)(?<!\s)\*(?![*\w])")
+
+
+def clean_answer(text: str) -> str:
+    """Texte affichable : sans références recopiées (elles sont dans citations), puces « * » en « - », sans italique."""
+    text = _INLINE_REFERENCE.sub("", text)
+    text = re.sub(r"(?m)^([ \t]*)\*[ \t]+", r"\1- ", text)
+    text = _ITALIC.sub(r"\1", text)
+    return re.sub(r"[ \t]+([.,])", r"\1", text).strip()
+
+
 # Réponse finale validée par le schéma public : la placer dans l'état arrête le traitement normal.
 def _final(status: str, answer: str, **extra) -> dict:
     # model_dump() : convertit l'objet Pydantic en dictionnaire simple (sauvegardable dans l'état et en JSON).
-    return {"response": AssistantResponse(status=status, answer=answer, **extra).model_dump()}
+    return {"response": AssistantResponse(status=status, answer=clean_answer(answer), **extra).model_dump()}
 
 
 # Libellé lisible de l'équipement pour les prompts, ex. « Concentrateur d'oxygène AirSep (inventaire CONC-AIRSEP) ».

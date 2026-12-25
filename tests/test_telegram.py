@@ -56,3 +56,15 @@ def test_unknown_approval_is_refused(telegram, direct_mcp):
     push({"callback_query": {"id": "q2", "from": {"id": USER_ID}, "data": "a:" + "0" * 32,
                              "message": {"chat": {"id": CHAT_ID}}}})
     assert not [c for c in direct_mcp if c[0] == "create_ticket"] and "expiré" in texts(sent)[-1]
+
+
+def test_plain_text_message_has_no_bold_markers():
+    from medimaint.telegram import format_result
+    result = {"disclaimer": "Aide documentaire.", "response": {
+        "answer": "**1. Préfiltre**\n- Rincer.", "clarification_question": None, "visual_observations": [],
+        "hypotheses": [], "uncertainties": [], "citations": [
+            {"document_id": "module_oxygen_concentrator", "page": 18, "element_id": "section_18_2"}]}}
+    text = format_result(result)
+    assert "**" not in text
+    assert text.startswith("1. Préfiltre\n- Rincer.")
+    assert "- module_oxygen_concentrator, page 18" in text
